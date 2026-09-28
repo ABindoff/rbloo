@@ -5,7 +5,7 @@
 # =====================================================================
 suppressMessages({library(brms); library(loo); library(matrixStats)})
 options(mc.cores=4)
-for (f in list.files("../R", full.names=TRUE)) source(f)   # run from analysis/
+source("common.R")   # loads the package under development; run from analysis/
 
 set.seed(11)
 J <- 25; nj <- sample(c(2,2,3), J, replace=TRUE); N <- sum(nj); g <- rep(1:J, nj)
@@ -57,3 +57,4 @@ rb2 <- rb_loo(fit2)
 cat(sprintf("\n(1|g) gaussian: p_re=%d, fallback=%s, RB #(k>0.7)=%d (was PSIS %d)\n",
             rb2$meta$p_re, is.null(rb2$meta$fallback),
             sum(rb2$diagnostics$pareto_k>0.7), sum(rb2$diagnostics$pareto_k_full>0.7)))
+saveRDS(D, "validate_mv_gaussian.rds"); save_session("validate_mv_gaussian")

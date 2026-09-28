@@ -1,6 +1,7 @@
 # Airtight M2: correct the negative-binomial model's LOO to exact (reloo at a low
 # threshold, since NB refits are cheap), so BOTH models in E-decision use an
 # exact-quality elpd. Then recompute the verdict ladder consistently.
+source("common.R")
 suppressMessages({library(brms); library(loo)})
 options(mc.cores=4)
 
@@ -39,7 +40,7 @@ r_relo <- cmp(e_gold1, e_corr2, "reloo k>0.7 (M1) vs exact M2")
 r_rb   <- cmp(e_rb1,   e_corr2, "RB-LOO (M1) vs exact M2  <-- honest")
 saveRDS(list(r_psis=r_psis,r_relo=r_relo,r_rb=r_rb,
              e_psis1=e_psis1,e_rb1=e_rb1,e_gold1=e_gold1,e_psis2=e_psis2,e_corr2=e_corr2),
-        "e_decision.rds")
+        "e_decision.rds"); save_session("e_decision")
 cat(sprintf("\nM2 correction = %+.1f nats (%s vs the model gap)\n",
             sum(e_corr2)-sum(e_psis2),
             ifelse(abs(sum(e_corr2)-sum(e_psis2))<2,"negligible","modest")))

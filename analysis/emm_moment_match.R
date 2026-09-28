@@ -1,46 +1,17 @@
 # =====================================================================
 # E-MM : moment-matching head-to-head (closes gate G2).
-# Logistic random-intercept GLMM via brms (cmdstanr). On the high-k folds,
+# Logistic random-intercept GLMM via brms (rstan backend). On the high-k folds,
 # compare vs reloo-exact gold:  PSIS-LOO  |  loo_moment_match  |  RB-LOO (quadrature).
 # Pre-registered H5: RB >= MM accuracy at lower cost (RB 0 optimisations).
 # =====================================================================
+source("common.R")
 suppressMessages({library(brms); library(loo); library(posterior)})
 options(mc.cores=4)
-
-# ---- RB-LOO: marginalise b_j by 1-D quadrature given each base draw (alpha,sigma)
-#      (identical estimator to gate_g2_glmm.R; the integrated-over-RE predictive) ----
-rb_loo_glmm <- function(alpha, sig, y, g, J, gb=seq(-10,10,length.out=64)){
-  S<-length(alpha); N<-length(y); L_rb<-matrix(0,S,N)
-  for(i in 1:N){ j<-g[i]; oth<-setdiff(which(g==j),i)
-    eta<-outer(alpha,gb,`+`); p<-plogis(eta)
-    logp<- -0.5*outer(1/sig^2,gb^2) - outer(log(sig),rep(1,length(gb)))
-    if(length(oth)) for(o in oth) logp<-logp + (if(y[o]==1) log(p) else log1p(-p))
-    mx<-apply(logp,1,max); w<-exp(logp-mx); w<-w/rowSums(w)
-    pred<-rowSums(w*(if(y[i]==1) p else 1-p)); L_rb[,i]<-log(pmax(pred,1e-300)) }
-  lr<-suppressWarnings(loo(L_rb, r_eff=rep(1,N)))
-  list(k=lr$diagnostics$pareto_k, elpd=lr$pointwise[,"elpd_loo"])
-}
-# structural leverage (GLM Fisher info) predictor, a-priori (C1)
-struct_lev <- function(alpha, sig, bmat, y, g, J){
-  pbar<-plogis(mean(alpha)+colMeans(bmat)[g]); info<-pbar*(1-pbar); su_h<-mean(sig)
-  G_FFj<-sapply(1:J,function(j) sum(info[g==j])+1/su_h^2); info/G_FFj[g]
-}
-sp<-function(a,b) suppressWarnings(cor(a,b,method="spearman"))
-auc<-function(s,l){ if(sum(l)==0||sum(l)==length(l)) return(NA); r<-rank(s)
-  (sum(r[l==1])-sum(l==1)*(sum(l==1)+1)/2)/(sum(l==1)*sum(l==0)) }
-rmse<-function(a,b) sqrt(mean((a-b)^2))
 
 gen_data <- function(seed, J=60){
   set.seed(seed); nj<-sample(c(1,1,1,2,2,3),J,replace=TRUE); N<-sum(nj); g<-rep(1:J,nj)
   b<-rnorm(J,0,2.0); y<-rbinom(N,1,plogis(-0.2+b[g]))
   list(dat=data.frame(y=y,g=factor(g)), y=y, g=g, J=J, N=N, nsing=sum(nj==1))
-}
-
-extract_base <- function(fit, J){
-  dm<-as_draws_df(fit)
-  alpha<-as.numeric(dm[["b_Intercept"]]); sig<-as.numeric(dm[["sd_g__Intercept"]])
-  bcols<-paste0("r_g[",1:J,",Intercept]"); bmat<-as.matrix(dm[,bcols]); colnames(bmat)<-NULL
-  list(alpha=alpha, sig=sig, bmat=bmat)
 }
 
 REPS <- as.integer(Sys.getenv("EMM_REPS", "6"))
@@ -67,10 +38,10 @@ for(r in 1:REPS){
   cat(sprintf("  PSIS-LOO: #(k>0.7)=%d  max k=%.2f\n", n_hi, max(k_full)))
   if(n_hi==0){ cat("  no high-k folds; skipping rep for the head-to-head\n"); next }
 
-  ## RB-LOO (0 optimisations)
-  bs <- extract_base(fit, d$J)
-  rb <- rb_loo_glmm(bs$alpha, bs$sig, d$y, d$g, d$J)
-  h_struct <- struct_lev(bs$alpha, bs$sig, bs$bmat, d$y, d$g, d$J)
+  ## RB-LOO (0 optimisations): the package call
+  rbo <- rb_loo(fit)
+  rb <- list(k=rbo$diagnostics$pareto_k, elpd=rbo$pointwise$elpd_rb)
+  h_struct <- rbo$structural_leverage
 
   ## Moment matching (SOTA cheaper-than-refit IS cure; k>0.7 obs get an optimisation)
   t_mm <- Sys.time()
@@ -107,7 +78,6 @@ for(r in 1:REPS){
 }
 
 RES <- do.call(rbind, res_rows); FOLD <- do.call(rbind, fold_store)
-mc <- function(x){ x<-x[is.finite(x)]; c(mean(x), sd(x)/sqrt(length(x))) }
 
 cat("\n================ E-MM : moment-matching head-to-head ================\n")
 cat(sprintf("reps with high-k folds: %d ; total high-k folds: %d\n", nrow(RES), nrow(FOLD)))
@@ -127,7 +97,7 @@ cat("\n--- COST (per rep) ---\n")
 cat(sprintf("  RB optimisations=0  |  MM optimisations=%.0f (%.0fs)  |  reloo refits=%.0f (%.0fs)\n",
             mc(RES$opt_mm)[1], mc(RES$mm_secs)[1], mc(RES$refit_reloo)[1], mc(RES$reloo_secs)[1]))
 
-saveRDS(list(RES=RES, FOLD=FOLD), "emm_moment_match.rds")
+saveRDS(list(RES=RES, FOLD=FOLD), "emm_moment_match.rds"); save_session("emm_moment_match")
 
 ## ---- figure : the head-to-head ----
 png("emm_moment_match.png", width=1600, height=540, res=135)

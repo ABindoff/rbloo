@@ -7,35 +7,17 @@
 # per-fold estimator is subsampled from one long chain so the only thing varying
 # is S. Gold = high-precision brute-force refit.
 # =====================================================================
-suppressMessages(library(loo)); set.seed(1)
+source("common.R"); suppressMessages(library(loo)); set.seed(1)
 
-gibbs_lmm <- function(y, grp, J, sigma, S=8000, warm=1500, Vmu=100, a0=2, b0=2, keep=rep(TRUE,length(y))) {
-  yy<-y[keep]; gg<-grp[keep]; nj<-tabulate(gg,J); ybar<-tapply(yy,factor(gg,1:J),sum); ybar[is.na(ybar)]<-0
-  mu<-0; su2<-1; a<-numeric(J); s2<-sigma^2; KM<-numeric(S); KS<-numeric(S); KA<-matrix(0,S,J); tot<-S+warm
-  for(t in 1:tot){ prec<-nj/s2+1/su2; va<-1/prec; a<-rnorm(J, va*((ybar-nj*mu)/s2), sqrt(va))
-    vmu<-1/(sum(nj)/s2+1/Vmu); mu<-rnorm(1, vmu*sum(yy-a[gg])/s2, sqrt(vmu))
-    su2<-1/rgamma(1, a0+J/2, b0+0.5*sum(a^2))
-    if(t>warm){i<-t-warm; KM[i]<-mu; KS[i]<-sqrt(su2); KA[i,]<-a} }
-  list(mu=KM, su=KS, a=KA, J=J)
-}
-# per-fold PSIS-LOO and RB-LOO elpd from a draws subset
+# per-fold PSIS-LOO and RB-LOO elpd from a draws subset (package engine).
+# This experiment keeps every draw (thin = 1) and warms up for 1500 iterations.
 elpds <- function(y, grp, sigma, dr) {
-  J<-dr$J; N<-length(y); nj<-tabulate(grp,J); s2<-sigma^2
-  mu_s<-dr$mu; su_s<-dr$su; A_s<-dr$a; S<-length(mu_s)
-  L_full<-vapply(1:N,function(i) dnorm(y[i], mu_s+A_s[,grp[i]], sigma, log=TRUE), numeric(S))
-  rf<-tryCatch(relative_eff(exp(L_full),chain_id=rep(1L,S)),error=function(e) rep(1,N))
-  lf<-suppressWarnings(loo(L_full,r_eff=rf))
-  L_rb<-matrix(0,S,N)
-  for(i in 1:N){ j<-grp[i]; ij<-which(grp==j); Sj<-rowSums(outer(rep(1,S),y[ij])-mu_s)/s2
-    Sjmi<-Sj-(y[i]-mu_s)/s2; Pmi<-1/su_s^2+(nj[j]-1)/s2
-    L_rb[,i]<-dnorm(y[i], mu_s+Sjmi/Pmi, sqrt(s2+1/Pmi), log=TRUE) }
-  rr<-tryCatch(relative_eff(exp(L_rb),chain_id=rep(1L,S)),error=function(e) rep(1,N))
-  lr<-suppressWarnings(loo(L_rb,r_eff=rr))
-  list(k=lf$diagnostics$pareto_k, e_full=lf$pointwise[,"elpd_loo"], e_rb=lr$pointwise[,"elpd_loo"])
+  o <- rb_gibbs(y, grp, sigma, dr)
+  list(k=o$k_full, e_full=o$elpd_full, e_rb=o$elpd_rb)
 }
 refit_gold <- function(y, grp, J, sigma, i){
   keep<-rep(TRUE,length(y)); keep[i]<-FALSE
-  d<-gibbs_lmm(y,grp,J,sigma,S=6000,warm=1500,keep=keep)
+  d<-gibbs_lmm(y,grp,J,sigma,S=6000,warm=1500,keep=keep,thin=1)
   log(mean(dnorm(y[i], d$mu + d$a[,grp[i]], sigma)))
 }
 
@@ -46,7 +28,7 @@ err_ps<-err_rb<-matrix(0,length(S_grid),0)   # cols = folds pooled across reps (
 set.seed(50)
 for(r in 1:REPS){
   a_true<-rnorm(J,0,su_true); y<-a_true[grp]+rnorm(N,0,sigma)
-  dr<-gibbs_lmm(y,grp,J,sigma,S=S_max)
+  dr<-gibbs_lmm(y,grp,J,sigma,S=S_max,warm=1500,thin=1)
   ref<-elpds(y,grp,sigma,dr)                      # full-S reference to pick high-k folds
   hi<-which(ref$k>0.7); if(!length(hi)) next
   gold<-vapply(hi, function(i) refit_gold(y,grp,J,sigma,i), numeric(1))
@@ -72,3 +54,4 @@ yl<-range(c(rmse_ps,rmse_rb)); plot(S_grid, rmse_ps, type="b", pch=1, col="#d627
 lines(S_grid, rmse_rb, type="b", pch=19, col="#1f77b4", lwd=2)
 legend("topright", bty="n", pch=c(1,19), col=c("#d62728","#1f77b4"), lwd=2, legend=c("PSIS-LOO","RB-LOO"))
 dev.off(); cat("\nWrote figure: s_scaling.png\n")
+save_session("s_scaling")

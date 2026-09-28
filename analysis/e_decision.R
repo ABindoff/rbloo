@@ -1,4 +1,9 @@
 # =====================================================================
+# SUPERSEDED by verify_m2_full.R, which corrects M2 to exact (reloo at k > 0.2)
+# and writes e_decision.rds for make_decision_fig.R and the paper. This first
+# pass is kept for the record; it writes e_decision_prelim.{rds,png} so it can
+# no longer overwrite the reported results.
+#
 # E-decision : does PSIS-LOO's over-optimism flip a real model-selection choice?
 #
 # Two standard ways to model overdispersed counts, compared on brms::epilepsy:
@@ -68,10 +73,10 @@ cat(sprintf("\n>>> PSIS decision matches gold? %s   |  RB decision matches gold?
                    "yes","no")))
 
 saveRDS(list(e_psis1=e_psis1,e_rb1=e_rb1,e_gold1=e_gold1,e_psis2=e_psis2,e_gold2=e_gold2,
-             r_psis=r_psis,r_rb=r_rb,r_gold=r_gold), "e_decision.rds")
+             r_psis=r_psis,r_rb=r_rb,r_gold=r_gold), "e_decision_prelim.rds")
 
 ## ---- figure: forest plot of elpd_diff +/- 2 SE under the three estimators ----
-png("e_decision.png", width=1100, height=520, res=135)
+png("e_decision_prelim.png", width=1100, height=520, res=135)
 par(mar=c(4.6,9,3,2))
 labs <- c("reloo exact\n(gold; 82 min)","RB-LOO\n(cheap)","PSIS-LOO\n(naive)")
 D  <- c(r_gold["Delta"], r_rb["Delta"], r_psis["Delta"])

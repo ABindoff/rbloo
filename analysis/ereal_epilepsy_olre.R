@@ -4,13 +4,13 @@
 # Every observation is its own singleton group -> the RE is maximally
 # data-driven -> PSIS-LOO fails hard on the extreme counts. RB-LOO marginalises
 # the per-obs RE (1-D quadrature over the lognormal) = the integrated predictive.
-# Single grouping factor, so rb_loo() applies directly (quad_range widened for
-# the singleton tails). Head-to-head vs reloo-exact gold + moment matching.
+# Single grouping factor, so rb_loo() applies directly; the adaptive quadrature
+# (rbloo >= 0.2.0) centres on each draw's conditional mode, so the extreme-count
+# singletons need no widened grid. Head-to-head vs reloo gold + moment matching.
 # =====================================================================
 suppressMessages({library(brms); library(loo); library(posterior)})
 options(mc.cores=4)
-pkg_R <- if (dir.exists("../R")) "../R" else "R"   # package lives at repo root
-for (f in list.files(pkg_R, pattern="\\.R$", full.names=TRUE)) source(f)
+source("common.R")   # loads the package under development
 
 data(epilepsy, package="brms")
 epilepsy$zBase <- as.numeric(scale(log(epilepsy$Base)))
@@ -22,8 +22,8 @@ fit <- brm(count ~ zBase*Trt + zAge + (1|obs), data=epilepsy,
            backend="rstan", save_pars=save_pars(all=TRUE),
            control=list(adapt_delta=0.99, max_treedepth=12))
 
-## ---- rb_loo() : widened quadrature range for the singleton tails ----
-rb <- rb_loo(fit, n_quad=96, quad_range=8)
+## ---- rb_loo() : the package call ----
+rb <- rb_loo(fit)
 print(rb)
 
 k_full <- rb$diagnostics$pareto_k_full; k_base <- rb$diagnostics$pareto_k
@@ -61,7 +61,7 @@ cat(sprintf("Cost: RB refits/opts=0 | MM opts=%d (%.0fs) | reloo refits=%d (%.0f
 saveRDS(list(k_full=k_full,k_base=k_base,k_mm=k_mm,e_full=e_full,e_rb=e_rb,e_mm=e_mm,
              e_gold=e_gold,h_struct=h_struct,hi=hi,pooling=rb$pooling_factor,
              count=epilepsy$count),
-        "ereal_epilepsy_olre.rds")
+        "ereal_epilepsy_olre.rds"); save_session("ereal_epilepsy_olre")
 
 ## ---- figure ----
 png("ereal_epilepsy_olre.png", width=1600, height=520, res=135)

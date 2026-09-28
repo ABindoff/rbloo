@@ -8,9 +8,7 @@
 # =====================================================================
 suppressMessages({library(brms); library(loo); library(posterior)})
 options(mc.cores=4)
-# load the package under development
-pkg_R <- if (dir.exists("../R")) "../R" else "R"   # package lives at repo root
-for (f in list.files(pkg_R, pattern="\\.R$", full.names=TRUE)) source(f)
+source("common.R")   # loads the package under development
 
 data(epilepsy, package="brms")
 epilepsy$zBase <- as.numeric(scale(log(epilepsy$Base)))
@@ -62,7 +60,7 @@ if(length(hi)){
 saveRDS(list(rb=rb,k_full=k_full,k_base=k_base,e_full=e_full,e_rb=e_rb,e_mm=e_mm,
              e_gold=e_gold,h_struct=h_struct,hi=hi,pooling=rb$pooling_factor,
              count=epilepsy$count),
-        "ereal_epilepsy.rds")
+        "ereal_epilepsy.rds"); save_session("ereal_epilepsy")
 
 ## ---- figure ----
 png("ereal_epilepsy.png", width=1600, height=520, res=135)

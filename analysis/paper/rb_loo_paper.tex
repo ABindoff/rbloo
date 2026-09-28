@@ -43,6 +43,17 @@
 % (three r_eff conventions are currently live across analysis/*.R), re-run
 % every script that feeds a reported number, and record sessionInfo() or an
 % renv lockfile next to the .rds outputs so the next re-run is checkable.
+%
+% 3. Quadrature (2026-09-29). rbloo 0.2.0 replaces the fixed prior-SD grid
+%    with adaptive Gauss-Hermite quadrature; the grid was off by up to 1.2
+%    nats per fold (p = 1) and 2 nats (p = 2) on data-dominated groups. Every
+%    non-Gaussian RB-LOO number here predates it.
+% STATUS (2026-09-29): scripts unified. Every reported number now goes
+%    through the package engine via analysis/common.R (one r_eff convention,
+%    real chain ids); the Gibbs-based Gaussian scripts reproduce their old
+%    output to 1e-13. replicate_glmm.R moved from rstanarm + a private
+%    estimator to brms + rb_loo(fit). analysis/REPRODUCE.md maps paper items
+%    to scripts. Still to do: the quadrature gold standard, then regenerate.
 % =====================================================================
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,amssymb,amsthm}

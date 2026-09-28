@@ -16,39 +16,7 @@
 #        answer everywhere at a fraction of the refit cost.
 # Gaussian random-intercept LMM, conjugate Gibbs; brute-force refit ALL folds.
 # =====================================================================
-suppressMessages(library(loo)); set.seed(1)
-
-gibbs_lmm <- function(y, grp, J, sigma, S=2000, warm=800, Vmu=100, a0=2, b0=2, keep=rep(TRUE,length(y))) {
-  yy<-y[keep]; gg<-grp[keep]; nj<-tabulate(gg,J); ybar<-tapply(yy,factor(gg,1:J),sum); ybar[is.na(ybar)]<-0
-  mu<-0; su2<-1; a<-numeric(J); s2<-sigma^2; KM<-numeric(S); KS<-numeric(S); KA<-matrix(0,S,J); tot<-S+warm
-  for(t in 1:tot){ prec<-nj/s2+1/su2; va<-1/prec; a<-rnorm(J, va*((ybar-nj*mu)/s2), sqrt(va))
-    vmu<-1/(sum(nj)/s2+1/Vmu); mu<-rnorm(1, vmu*sum(yy-a[gg])/s2, sqrt(vmu))
-    su2<-1/rgamma(1, a0+J/2, b0+0.5*sum(a^2))
-    if(t>warm){i<-t-warm; KM[i]<-mu; KS[i]<-sqrt(su2); KA[i,]<-a} }
-  th<-seq(1,S,by=2); list(mu=KM[th], su=KS[th], a=KA[th,,drop=FALSE], J=J)
-}
-
-rb_loo <- function(y, grp, sigma, draws, base_cut=0.7) {
-  J<-draws$J; N<-length(y); nj<-tabulate(grp,J); s2<-sigma^2
-  mu_s<-draws$mu; su_s<-draws$su; A_s<-draws$a; S<-length(mu_s)
-  L_full<-vapply(1:N,function(i) dnorm(y[i], mu_s+A_s[,grp[i]], sigma, log=TRUE), numeric(S))
-  rf<-tryCatch(relative_eff(exp(L_full),chain_id=rep(1L,S)),error=function(e) rep(1,N))
-  lf<-suppressWarnings(loo(L_full,r_eff=rf)); k_full<-lf$diagnostics$pareto_k; e_full<-lf$pointwise[,"elpd_loo"]
-  L_rb<-matrix(0,S,N)
-  for(i in 1:N){ j<-grp[i]; ij<-which(grp==j); Sj<-rowSums(outer(rep(1,S),y[ij])-mu_s)/s2
-    Sjmi<-Sj-(y[i]-mu_s)/s2; Pmi<-1/su_s^2+(nj[j]-1)/s2
-    L_rb[,i]<-dnorm(y[i], mu_s+Sjmi/Pmi, sqrt(s2+1/Pmi), log=TRUE) }
-  rr<-tryCatch(relative_eff(exp(L_rb),chain_id=rep(1L,S)),error=function(e) rep(1,N))
-  lr<-suppressWarnings(loo(L_rb,r_eff=rr)); k_base<-lr$diagnostics$pareto_k; e_rb<-lr$pointwise[,"elpd_loo"]
-  mu_h<-mean(mu_s); su_h<-mean(su_s); a_h<-colMeans(A_s); pu<-1/su_h^2; G_FF<-nj/s2+pu; pij<-pu/G_FF
-  G_BB<-matrix(c(N/s2+1/100,0,0,2*pu*sum(a_h^2)+1),2,2); G_BF<-rbind(nj/s2,-2*a_h*pu)
-  M<-tryCatch(solve(G_BB-G_BF%*%(t(G_BF)/G_FF)), error=function(e) matrix(NA,2,2)); r_h<-y-mu_h-a_h[grp]
-  hs<-Lb<-numeric(N)
-  for(i in 1:N){ j<-grp[i]; gF<-numeric(J); gF[j]<-r_h[i]/s2; gt<-c(r_h[i]/s2,0)-as.numeric(G_BF%*%(gF/G_FF))
-    hs[i]<-(1/s2)/G_FF[j]; Lb[i]<-as.numeric(t(gt)%*%M%*%gt) }
-  data.frame(grp=grp,n_j=nj[grp],pi_j=pij[grp],h_struct=hs,L_base=Lb,
-             k_full=k_full,k_base=k_base,elpd_full=e_full,elpd_rb=e_rb)
-}
+source("common.R"); suppressMessages(library(loo)); set.seed(1)
 
 # brute-force refit gold (MARGINAL estimand, matches RB): leave i out, refit, then
 # predictive = mean over refit draws of N(y_i | mu + a_{grp}, sigma).
@@ -63,15 +31,12 @@ configs<-list(c(1,1,1,2), c(1,1,1,1,2), c(1,1,1,1,2,3), c(1,1,2,2)); REP<-90
 rows<-list(); ri<-0; set.seed(7)
 for(cfg in configs){ J<-length(cfg); grp<-rep(1:J,cfg); N<-sum(cfg)
   for(r in 1:REP){ su<-runif(1,1.0,2.5); a_true<-rnorm(J,0,su); y<-a_true[grp]+rnorm(N,0,1)
-    dr<-gibbs_lmm(y,grp,J,1.0,S=2000); out<-rb_loo(y,grp,1.0,dr)
+    dr<-gibbs_lmm(y,grp,J,1.0,S=2000,warm=800); out<-rb_gibbs(y,grp,1.0,dr)
     out<-out[is.finite(out$L_base),]; if(!nrow(out)) next
     out$e_ref<-vapply(as.integer(rownames(out)), function(i) refit_elpd(y,grp,J,1.0,i), numeric(1))
     ri<-ri+1; rows[[ri]]<-out } }
 PA<-do.call(rbind,rows)
 
-rmse<-function(a,b) sqrt(mean((a-b)^2, na.rm=TRUE))
-auc<-function(score,lab){ if(sum(lab)==0||sum(lab)==length(lab)) return(NA)
-  r<-rank(score); (sum(r[lab==1])-sum(lab==1)*(sum(lab==1)+1)/2)/(sum(lab==1)*sum(lab==0)) }
 
 flagged   <- PA$k_base>0.7                 # the refit flag
 divergent <- abs(PA$elpd_rb - PA$e_ref) > 0.25   # folds where RB is actually wrong vs exact
@@ -115,3 +80,4 @@ bp<-barplot(rm, col=c("#7f7f7f","#ff7f0e","#2ca02c"), ylab="elpd RMSE vs exact r
             main=sprintf("Two-level triage recovers exact\n(refit only %.0f%% of folds)",100*mean(flagged)))
 text(bp, rm, sprintf("%.3f",rm), pos=3, xpd=NA, cex=0.9)
 dev.off(); cat("\nWrote figure: e_basestress.png\n")
+save_session("e_basestress")

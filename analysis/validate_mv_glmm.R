@@ -5,7 +5,7 @@
 # =====================================================================
 suppressMessages({library(brms); library(loo); library(matrixStats)})
 options(mc.cores=4)
-for (f in list.files("../R", full.names=TRUE)) source(f)   # run from analysis/
+source("common.R")   # loads the package under development; run from analysis/
 
 set.seed(21)
 J <- 30; nj <- sample(c(2,2,3), J, replace=TRUE); N <- sum(nj); g <- rep(1:J, nj)
@@ -49,3 +49,4 @@ if (any(hi)) cat(sprintf("  high-k folds only:    RB-LOO=%.4f   PSIS-LOO=%.4f\n"
             rmse(D$e_rb[hi],D$e_exact[hi]), rmse(D$e_full[hi],D$e_exact[hi])))
 cat("\n  per-fold (sorted by k):\n")
 print(round(D[order(D$k), c("k","e_rb","e_full","e_exact")], 4), row.names=FALSE)
+saveRDS(D, "validate_mv_glmm.rds"); save_session("validate_mv_glmm")

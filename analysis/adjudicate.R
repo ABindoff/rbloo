@@ -4,8 +4,7 @@
 # value -- and compare RB vs PSIS vs exact refit per fold.
 suppressMessages({library(brms); library(loo); library(posterior)})
 options(mc.cores=4)
-pkg_R <- if (dir.exists("../R")) "../R" else "R"   # package lives at repo root
-for (f in list.files(pkg_R, pattern="\\.R$", full.names=TRUE)) source(f)
+source("common.R")   # loads the package under development
 
 data(epilepsy, package="brms")
 epilepsy$zBase <- as.numeric(scale(log(epilepsy$Base)))
@@ -18,7 +17,7 @@ M1 <- brm(count ~ zBase*Trt + zAge + (1|obs), data=epilepsy, family=poisson(),
           save_pars=save_pars(all=TRUE), control=list(adapt_delta=0.99, max_treedepth=12))
 lw <- suppressWarnings(loo(M1)); k <- lw$diagnostics$pareto_k
 e_psis <- lw$pointwise[,"elpd_loo"]
-rb <- rb_loo(M1, n_quad=96, quad_range=8); e_rb <- rb$pointwise$elpd_rb
+rb <- rb_loo(M1); e_rb <- rb$pointwise$elpd_rb
 
 set.seed(3)
 # stratified sample across k buckets, emphasising the disagreement zone 0.4-0.7
@@ -46,4 +45,4 @@ cat(sprintf("\n  ALL sampled folds:  RMSE(PSIS-exact)=%.3f   RMSE(RB-exact)=%.3f
 cat(sprintf("  mean signed bias :  PSIS %+.3f (over-optimistic if >0)   RB %+.3f\n", mean(D$err_psis), mean(D$err_rb)))
 cat(sprintf("  sub-0.7 folds only: RMSE(PSIS)=%.3f  RMSE(RB)=%.3f   <- the folds reloo(0.7) does NOT refit\n",
             rmse(D$err_psis[D$k<0.7]), rmse(D$err_rb[D$k<0.7])))
-saveRDS(D, "adjudicate.rds"); print(round(D[order(D$k),c("k","e_psis","e_rb","e_exact","err_psis","err_rb")],3), row.names=FALSE)
+saveRDS(D, "adjudicate.rds"); save_session("adjudicate"); print(round(D[order(D$k),c("k","e_psis","e_rb","e_exact","err_psis","err_rb")],3), row.names=FALSE)
