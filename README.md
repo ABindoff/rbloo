@@ -22,7 +22,7 @@ remotes::install_github("ABindoff/rbloo")
 ```
 
 The paper and the scripts that reproduce every figure live in [`analysis/`](analysis/)
-(see `analysis/REVIEW_synthesis.md` and the manuscript `analysis/paper/`).
+(the manuscript is in `analysis/paper/`).
 
 ## Use
 

@@ -533,7 +533,7 @@ folds.}\label{tab:sim}
 \toprule
 study & failures & C1 Spearman & C1 AUC & cured & RMSE (RB / PSIS)\\
 \midrule
-Gaussian LMM ($60$ reps)  & $128$ & $0.75\pm0.01$ & $0.96$ & $100\%$ & $0.096 / 0.232$\\
+Gaussian LMM ($60$ reps)  & $128$ & $0.77\pm0.01$ & $0.96$ & $100\%$ & $0.096 / 0.232$\\
 Logistic GLMM ($25$ reps) & $191$ & $0.61\pm0.03$ & $0.81$ & $100\%$ & $0.015 / 0.060$\\
 \bottomrule
 \end{tabular}
@@ -542,8 +542,9 @@ Logistic GLMM ($25$ reps) & $191$ & $0.61\pm0.03$ & $0.81$ & $100\%$ & $0.015 / 
 \begin{figure}[tbp]\centering
 \includegraphics[width=\textwidth]{../rb_loo_gateG1.png}
 \caption{Gaussian LMM. Left: a-priori structural leverage predicts PSIS-LOO $\khat$
-(AUC $0.96$). Right: RB-LOO and PSIS-LOO elpd against the brute-force refit, RMSE
-$0.050$ and $0.123$.}\label{fig:g1}
+(AUC $0.96$). Right: RB-LOO and PSIS-LOO elpd against the brute-force refit on all
+$696$ refit folds, RMSE $0.050$ and $0.123$ (Table~\ref{tab:sim} reports the $128$
+high-$\khat$ folds only).}\label{fig:g1}
 \end{figure}
 
 % ---- E-MM ----

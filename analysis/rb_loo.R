@@ -119,8 +119,10 @@ mean_kfull<-mean(PF$k_full); mean_kbase<-mean(PF$k_base)
 cat("\n================ GATE G1 RESULTS ================\n")
 cat(sprintf("replicates=%d  folds=%d  (k_full>0.7: %d folds; refit subset n=%d)\n",
             REPS, nrow(PF), sum(badf), nrow(AC)))
-cat(sprintf("H1  Spearman(pooling/structural leverage, k_full) = %.3f  (MCSE %.3f)   [thr >=0.60 %s]\n",
-            rho_pool, mcse_rho, ifelse(rho_pool>=0.6,"PASS","FAIL")))
+cat(sprintf("H1  Spearman(pooling/structural leverage, k_full), per-replicate mean = %.3f  (MCSE %.3f)\n",
+            mean(per_rep_rho_h), mcse_rho))
+cat(sprintf("H1  Spearman(pooling/structural leverage, k_full), pooled over folds  = %.3f            [thr >=0.60 %s]\n",
+            rho_pool, ifelse(rho_pool>=0.6,"PASS","FAIL")))
 cat(sprintf("H1  AUC(k_full>0.7 ~ structural leverage)         = %.3f            [thr >=0.80 %s]\n",
             auc_pool, ifelse(!is.na(auc_pool)&&auc_pool>=0.8,"PASS","FAIL")))
 cat(sprintf("H2  elpd RMSE vs refit:  RB-LOO=%.4f  PSIS-LOO=%.4f  ratio=%.2f  [thr <=0.50 %s]\n",
