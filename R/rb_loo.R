@@ -16,10 +16,13 @@
 #                  EXACT, no approximation.
 #   * bernoulli / binomial / poisson -- random effects of dimension p <= 3
 #                  (intercept and/or slopes, correlated or not). A single
-#                  intercept uses fast 1-D quadrature (.rb_engine); higher-dim or
-#                  non-intercept REs use a p-dimensional tensor-grid quadrature
-#                  over the true conditional (.rb_engine_glmm_mv). Both are exact
-#                  to grid resolution. p > 3 warns + falls back to PSIS.
+#                  intercept uses 1-D quadrature (.rb_engine); higher-dim or
+#                  non-intercept REs a p-dimensional tensor-product rule over
+#                  the true conditional (.rb_engine_glmm_mv). By default both
+#                  are adaptive Gauss-Hermite rules centred at each draw's
+#                  conditional mode (R/quadrature.R), accurate to < 1e-3 nats
+#                  per fold at any group size; quad = "grid" restores the
+#                  0.1.0 fixed grid. p > 3 warns + falls back to PSIS.
 # =====================================================================
 
 #' Rao-Blackwellised LOO
@@ -27,11 +30,20 @@
 #' @param fit a fitted model (brmsfit; stanreg and smoothbp_fit via the shared
 #'   extractors)
 #' @param base_cut Pareto-k threshold above which a fold is flagged for refit
-#' @param n_quad number of quadrature nodes for non-Gaussian families
-#' @param quad_range half-width of the standardised RE quadrature grid, in prior
-#'   standard deviations. The default (6) is ample for grouped REs; for
-#'   observation-level (singleton) REs with extreme responses the integrand can
-#'   sit further out, so widen to 8-10.
+#' @param n_quad quadrature nodes per random-effect dimension for
+#'   non-Gaussian families. \code{NULL} (the default) takes 15, 9 or 7 nodes
+#'   for 1, 2 or 3 random effects under \code{quad = "adaptive"}, and 64, 25
+#'   or 11 under \code{quad = "grid"}. With \code{quad = "adaptive"},
+#'   \code{n_quad = 1} is the Laplace approximation, which is faster but can
+#'   be biased for Bernoulli and Poisson responses.
+#' @param quad_range half-width of the fixed quadrature grid, in prior
+#'   standard deviations. Used only when \code{quad = "grid"}.
+#' @param quad \code{"adaptive"} (default) integrates the random effects by
+#'   adaptive Gauss-Hermite quadrature, centred and scaled at each draw's
+#'   conditional mode, so accuracy holds when a group's data dominate its
+#'   prior. \code{"grid"} uses the fixed prior-scaled grid of rbloo 0.1.0,
+#'   which under-resolves large or data-dominated groups; it is kept for
+#'   reproducing earlier results.
 #' @param reloo logical. If TRUE, folds still flagged after RB-LOO (RB
 #'   Pareto-k > \code{base_cut}) are refit exactly, one refit per flagged
 #'   fold, with the exact leave-one-out elpd substituted into \code{elpd_rb},
@@ -42,10 +54,11 @@
 #'   version providing it; spike-and-slab fits are not supported). Each fold
 #'   costs a full refit, so run \code{rb_loo(fit)} first if you want to see
 #'   how many folds are flagged before committing.
+#' @param ... passed to methods; currently unused.
 #' @return an object of class "rb_loo"
 #' @export
-rb_loo <- function(fit, base_cut = 0.7, n_quad = 64, quad_range = 6,
-                   reloo = FALSE, ...)
+rb_loo <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
+                   reloo = FALSE, quad = "adaptive", ...)
   UseMethod("rb_loo")
 
 #' @export
@@ -57,7 +70,10 @@ rb_loo.default <- function(fit, ...)
 # argument validation (shared by all methods). Fails loudly and early,
 # before any expensive extraction, with actionable messages.
 # ---------------------------------------------------------------------
-.rb_validate_args <- function(base_cut, n_quad, quad_range, reloo = FALSE) {
+.rb_validate_args <- function(base_cut, n_quad, quad_range, reloo = FALSE,
+                              quad = "adaptive") {
+  if (!is.character(quad) || length(quad) != 1L || !quad %in% c("adaptive", "grid"))
+    stop("rb_loo: `quad` must be \"adaptive\" or \"grid\".", call.=FALSE)
   if (!is.logical(reloo) || length(reloo) != 1L || is.na(reloo))
     stop("rb_loo: `reloo` must be TRUE or FALSE.", call.=FALSE)
   if (!is.numeric(base_cut) || length(base_cut) != 1L ||
@@ -68,15 +84,27 @@ rb_loo.default <- function(fit, ...)
     warning("rb_loo: `base_cut` = ", base_cut, " is unusually high for a ",
             "Pareto-k threshold (typically 0.5-0.7); few/no folds will be flagged.",
             call.=FALSE)
-  if (!is.numeric(n_quad) || length(n_quad) != 1L || !is.finite(n_quad) ||
-      n_quad != round(n_quad) || n_quad < 8)
-    stop("rb_loo: `n_quad` must be a single integer >= 8 ",
-         "(number of quadrature nodes; default 64).", call.=FALSE)
+  n_min <- if (quad == "grid") 8 else 1
+  if (!is.null(n_quad) &&
+      (!is.numeric(n_quad) || length(n_quad) != 1L || !is.finite(n_quad) ||
+       n_quad != round(n_quad) || n_quad < n_min))
+    stop("rb_loo: `n_quad` must be NULL or a single integer >= ", n_min,
+         " (quadrature nodes per random-effect dimension).", call.=FALSE)
   if (!is.numeric(quad_range) || length(quad_range) != 1L ||
       !is.finite(quad_range) || quad_range <= 0)
     stop("rb_loo: `quad_range` must be a single positive finite number ",
          "(RE grid half-width in prior SDs; default 6).", call.=FALSE)
   invisible(TRUE)
+}
+
+# Quadrature nodes per RE dimension. NULL takes the default for the method
+# and dimension: adaptive 15 / 9 / 7 for p = 1 / 2 / 3 (validated against
+# high-precision integration to < 1e-3 nats per fold; see
+# tests/testthat/test-quadrature.R); grid 64 / 25 / 11, the 0.1.0 rule.
+.rb_n_quad <- function(n_quad, quad, p) {
+  if (!is.null(n_quad)) return(as.integer(n_quad))
+  if (quad == "adaptive") switch(as.character(p), "1"=15L, "2"=9L, "3"=7L, 5L)
+  else switch(as.character(p), "1"=64L, "2"=25L, "3"=11L, 9L)
 }
 
 # ---------------------------------------------------------------------
@@ -181,17 +209,26 @@ rb_loo.default <- function(fit, ...)
 #   mubar : N a-priori Fisher weight per obs (see .fisher_weight)
 # ---------------------------------------------------------------------
 .rb_engine <- function(Lf, y, gidx, etaF, sigu, family, sigma=NULL, trials=NULL,
-                       mubar=NULL, base_cut=0.7, n_quad=64, quad_range=6,
-                       chain_id=NULL) {
+                       mubar=NULL, base_cut=0.7, n_quad=NULL, quad_range=6,
+                       chain_id=NULL, quad="adaptive") {
   # args are validated up front by the public S3 methods (.rb_validate_args)
   S <- nrow(etaF); N <- ncol(etaF); G <- max(gidx)
   loo_of <- function(L) .rb_loo_of(L, chain_id)
+  n_quad <- .rb_n_quad(n_quad, quad, 1L)
 
   ## ---- RB-LOO: marginalise the RE block given each base draw ----
   Lrb <- matrix(0, S, N)
+  if (family != "gaussian" && quad == "adaptive") {
+    rule <- .gh_rule(n_quad)
+    for (j in unique(gidx)) {
+      idx <- which(gidx == j)
+      Lrb[, idx] <- .rb_group_agq1(y[idx], etaF[, idx, drop=FALSE], sigu, family,
+                                   if (is.null(trials)) NULL else trials[idx], rule)
+    }
+  }
   grid <- seq(-quad_range, quad_range, length.out = n_quad)   # standardised RE nodes
   lp0  <- -0.5 * grid^2                             # log N(u|0,sigu^2) up to const & Jacobian
-  for (i in 1:N) {
+  for (i in if (family == "gaussian" || quad == "grid") 1:N else integer(0)) {
     j <- gidx[i]; oth <- which(gidx==j); oth <- oth[oth!=i]
     if (family == "gaussian") {
       s2  <- sigma^2
@@ -331,23 +368,39 @@ rb_loo.default <- function(fit, ...)
 # over the RE prior (the multivariate generalisation of the scalar quadrature in
 # .rb_engine): standardised nodes z_k on a grid, whitened per draw by u = chol(Sigma) z,
 # with the prior N(z|0,I) folded into the weights and the other-group-members'
-# likelihood self-normalising the leave-i-out posterior. Exact to grid resolution;
-# accurate in the regime RB-LOO targets (small, weakly-identified groups, where the
-# conditional is broad). Cost is O(S * N * K), K = nodes^p, so we cap at p <= 3.
+# likelihood self-normalising the leave-i-out posterior. That fixed grid
+# (quad = "grid", the 0.1.0 rule) is accurate only while the conditional is
+# broad relative to the prior, so the default (quad = "adaptive") instead uses
+# a tensor-product Gauss-Hermite rule at each draw's conditional mode
+# (.rb_group_agqp in R/quadrature.R). Cost is O(S * N * K), K = nodes^p, so we
+# cap at p <= 3.
 # =====================================================================
 .rb_engine_glmm_mv <- function(Lf, y, gidx, etaF, Z, Sig, family, trials=NULL,
                                mubar_W=NULL, base_cut=0.7, quad_range=6,
-                               chain_id=NULL) {
+                               chain_id=NULL, quad="adaptive", n_quad=NULL) {
   S <- nrow(etaF); N <- ncol(etaF); p <- ncol(Z); G <- max(gidx)
-  m  <- switch(as.character(p), "1"=64L, "2"=25L, "3"=11L, 9L)   # nodes per dim
+  # nodes per dim; grid mode keeps the 0.1.0 counts regardless of n_quad
+  m  <- if (quad == "grid") .rb_n_quad(NULL, "grid", p) else .rb_n_quad(n_quad, quad, p)
+  loo_of <- function(L) .rb_loo_of(L, chain_id)
+  grp_idx <- split(seq_len(N), gidx)
+  Lrb <- matrix(0, S, N)
+
+  if (quad == "adaptive") {
+    rule <- .gh_rule_p(m, p)
+    for (j in seq_len(G)) {
+      idx <- grp_idx[[j]]; if (is.null(idx)) next
+      Zj <- Z[idx, , drop=FALSE]; tr <- if (!is.null(trials)) trials[idx] else NULL
+      for (s in seq_len(S))
+        Lrb[s, idx] <- .rb_group_agqp(y[idx], etaF[s, idx], Zj,
+                                      matrix(Sig[s, , ], p, p),
+                                      family, tr, rule)
+    }
+  }
+
   Zgrid <- as.matrix(expand.grid(rep(list(seq(-quad_range, quad_range, length.out=m)), p)))
   K   <- nrow(Zgrid); tZg <- t(Zgrid)                    # p x K
   lp0 <- -0.5 * rowSums(Zgrid^2)                          # K: log N(z|0,I) up to const
-  loo_of <- function(L) .rb_loo_of(L, chain_id)
-  grp_idx <- split(seq_len(N), gidx)
-
-  Lrb <- matrix(0, S, N)
-  for (j in seq_len(G)) {
+  for (j in if (quad == "grid") seq_len(G) else integer(0)) {
     idx <- grp_idx[[j]]; if (is.null(idx)) next
     Zj  <- Z[idx, , drop=FALSE]; nj <- length(idx); yj <- y[idx]
     tr  <- if (!is.null(trials)) trials[idx] else NULL

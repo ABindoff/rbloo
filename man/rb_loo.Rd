@@ -4,7 +4,15 @@
 \alias{rb_loo}
 \title{Rao-Blackwellised LOO}
 \usage{
-rb_loo(fit, base_cut = 0.7, n_quad = 64, quad_range = 6, reloo = FALSE, ...)
+rb_loo(
+  fit,
+  base_cut = 0.7,
+  n_quad = NULL,
+  quad_range = 6,
+  reloo = FALSE,
+  quad = "adaptive",
+  ...
+)
 }
 \arguments{
 \item{fit}{a fitted model (brmsfit; stanreg and smoothbp_fit via the shared
@@ -12,12 +20,15 @@ extractors)}
 
 \item{base_cut}{Pareto-k threshold above which a fold is flagged for refit}
 
-\item{n_quad}{number of quadrature nodes for non-Gaussian families}
+\item{n_quad}{quadrature nodes per random-effect dimension for
+non-Gaussian families. \code{NULL} (the default) takes 15, 9 or 7 nodes
+for 1, 2 or 3 random effects under \code{quad = "adaptive"}, and 64, 25
+or 11 under \code{quad = "grid"}. With \code{quad = "adaptive"},
+\code{n_quad = 1} is the Laplace approximation, which is faster but can
+be biased for Bernoulli and Poisson responses.}
 
-\item{quad_range}{half-width of the standardised RE quadrature grid, in prior
-standard deviations. The default (6) is ample for grouped REs; for
-observation-level (singleton) REs with extreme responses the integrand can
-sit further out, so widen to 8-10.}
+\item{quad_range}{half-width of the fixed quadrature grid, in prior
+standard deviations. Used only when \code{quad = "grid"}.}
 
 \item{reloo}{logical. If TRUE, folds still flagged after RB-LOO (RB
 Pareto-k > \code{base_cut}) are refit exactly, one refit per flagged
@@ -29,6 +40,15 @@ smoothbp fits refit via \code{update.smoothbp_fit()} (needs a smoothbp
 version providing it; spike-and-slab fits are not supported). Each fold
 costs a full refit, so run \code{rb_loo(fit)} first if you want to see
 how many folds are flagged before committing.}
+
+\item{quad}{\code{"adaptive"} (default) integrates the random effects by
+adaptive Gauss-Hermite quadrature, centred and scaled at each draw's
+conditional mode, so accuracy holds when a group's data dominate its
+prior. \code{"grid"} uses the fixed prior-scaled grid of rbloo 0.1.0,
+which under-resolves large or data-dominated groups; it is kept for
+reproducing earlier results.}
+
+\item{...}{passed to methods; currently unused.}
 }
 \value{
 an object of class "rb_loo"

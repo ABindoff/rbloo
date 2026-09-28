@@ -45,8 +45,12 @@ test_that("argument validation rejects nonsense and warns on high base_cut", {
   # .rb_validate_args is called by every public method up front
   expect_error(.rb_validate_args(base_cut = -1, 64, 6), "base_cut")
   expect_error(.rb_validate_args(base_cut = c(0.5, 0.7), 64, 6), "base_cut")
-  expect_error(.rb_validate_args(0.7, n_quad = 3, 6), "n_quad")
+  expect_error(.rb_validate_args(0.7, n_quad = 3, 6, quad = "grid"), "n_quad")
+  expect_true(.rb_validate_args(0.7, n_quad = 3, 6))          # adaptive: any k >= 1
+  expect_true(.rb_validate_args(0.7, n_quad = NULL, 6))
+  expect_error(.rb_validate_args(0.7, n_quad = 0, 6), "n_quad")
   expect_error(.rb_validate_args(0.7, n_quad = 64.5, 6), "n_quad")
+  expect_error(.rb_validate_args(0.7, 64, 6, quad = "simpson"), "quad")
   expect_error(.rb_validate_args(0.7, 64, quad_range = 0), "quad_range")
   expect_error(.rb_validate_args(0.7, 64, quad_range = -2), "quad_range")
   expect_warning(.rb_validate_args(base_cut = 1.5, 64, 6), "unusually high")

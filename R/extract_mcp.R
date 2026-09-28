@@ -53,9 +53,9 @@
 }
 
 #' @export
-rb_loo.mcpfit <- function(fit, base_cut = 0.7, n_quad = 64, quad_range = 6,
-                          reloo = FALSE, ...) {
-  .rb_validate_args(base_cut, n_quad, quad_range, reloo)
+rb_loo.mcpfit <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
+                          reloo = FALSE, quad = "adaptive", ...) {
+  .rb_validate_args(base_cut, n_quad, quad_range, reloo, quad)
   if (!requireNamespace("mcp", quietly = TRUE))
     stop("rb_loo: the mcp package is needed to read this fit.", call. = FALSE)
   if (isTRUE(reloo))
@@ -225,7 +225,7 @@ rb_loo.mcpfit <- function(fit, base_cut = 0.7, n_quad = 64, quad_range = 6,
   out <- .rb_engine(Lf = Lf, y = y, gidx = gidx, etaF = etaF, sigu = sigu,
                     family = "gaussian", sigma = sigma, trials = NULL,
                     mubar = NULL, base_cut = base_cut, n_quad = n_quad,
-                    quad_range = quad_range, chain_id = cid)
+                    quad_range = quad_range, chain_id = cid, quad = quad)
   out$meta$p_re      <- 1L
   out$meta$model     <- "mcp"
   out$meta$can_reloo <- FALSE
