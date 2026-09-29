@@ -1,0 +1,39 @@
+random-slope LMM: J=25 groups, N=57 obs
+Compiling Stan program...
+Start sampling
+Warning message:
+Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
+Running the chains for more iterations may help. See
+https://mc-stan.org/misc/warnings.html#bulk-ess 
+rb_loo ran the MV engine: p_re=2, fallback=FALSE
+PSIS-LOO #(k>0.7)=22 (max 1.13);  RB-LOO #(k>0.7)=1 (max 0.73)
+
+================ MV-Gaussian RB-LOO exactness ================
+  folds refit: 16   (k range 0.29-1.13)
+  RMSE vs exact refit:  RB-LOO=0.0242   PSIS-LOO=0.2608
+  mean|error|:          RB-LOO=0.0168   PSIS-LOO=0.1617
+  high-k folds only:    RB-LOO=0.0320   PSIS-LOO=0.3677
+
+  per-fold (sorted by k):
+      k    e_rb  e_full e_exact
+ 0.2913 -1.3698 -1.3566 -1.3643
+ 0.3555 -1.9087 -1.8708 -1.8814
+ 0.3786 -0.7819 -0.7848 -0.7676
+ 0.4200 -1.0340 -0.9993 -1.0298
+ 0.4749 -0.8557 -0.8323 -0.8641
+ 0.4794 -0.8090 -0.8025 -0.8108
+ 0.4840 -0.9453 -0.9389 -0.9366
+ 0.4981 -1.0206 -0.9509 -1.0137
+ 0.8243 -1.7200 -1.4222 -1.7295
+ 0.8705 -2.5797 -1.9432 -2.5514
+ 0.9009 -2.3178 -2.3642 -2.2503
+ 0.9508 -1.8962 -2.0233 -1.8785
+ 0.9758 -1.8006 -1.6188 -1.8077
+ 1.0480 -1.7117 -1.5943 -1.7176
+ 1.0937 -2.9632 -2.2261 -2.9155
+ 1.1289 -3.1115 -2.8787 -3.1185
+The desired updates require recompiling the model
+Compiling Stan program...
+Start sampling
+
+(1|g) gaussian: p_re=1, fallback=TRUE, RB #(k>0.7)=2 (was PSIS 3)

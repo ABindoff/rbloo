@@ -1,0 +1,62 @@
+Compiling Stan program...
+Start sampling
+  rep  1/25: k>0.7=11  C1 rho=0.61 auc=0.77  cured=100%
+Start sampling
+  rep  2/25: k>0.7=3  C1 rho=0.56 auc=0.64  cured=100%
+Start sampling
+  rep  3/25: k>0.7=1  C1 rho=0.47 auc=0.88  cured=100%
+Start sampling
+  rep  4/25: k>0.7=11  C1 rho=0.49 auc=0.60  cured=100%
+Start sampling
+  rep  5/25: k>0.7=16  C1 rho=0.66 auc=0.72  cured=100%
+Start sampling
+  rep  6/25: k>0.7=9  C1 rho=0.71 auc=0.82  cured=100%
+Start sampling
+  rep  7/25: k>0.7=22  C1 rho=0.81 auc=0.87  cured=100%
+Start sampling
+  rep  8/25: k>0.7=13  C1 rho=0.69 auc=0.86  cured=100%
+Start sampling
+  rep  9/25: k>0.7=23  C1 rho=0.78 auc=0.89  cured=100%
+Start sampling
+  rep 10/25: k>0.7=15  C1 rho=0.62 auc=0.81  cured=100%
+Start sampling
+  rep 11/25: k>0.7=9  C1 rho=0.69 auc=0.91  cured=100%
+Start sampling
+  rep 12/25: k>0.7=17  C1 rho=0.67 auc=0.78  cured=100%
+Start sampling
+  rep 13/25: k>0.7=3  C1 rho=0.24 auc=0.54  cured=100%
+Start sampling
+  rep 14/25: k>0.7=6  C1 rho=0.64 auc=0.63  cured=100%
+Start sampling
+  rep 15/25: k>0.7=19  C1 rho=0.59 auc=0.84  cured=100%
+Start sampling
+  rep 16/25: k>0.7=12  C1 rho=0.70 auc=0.77  cured=100%
+Start sampling
+  rep 17/25: k>0.7=16  C1 rho=0.67 auc=0.86  cured=100%
+Start sampling
+  rep 18/25: k>0.7=17  C1 rho=0.59 auc=0.76  cured=100%
+Start sampling
+  rep 19/25: k>0.7=6  C1 rho=0.65 auc=0.72  cured=100%
+Start sampling
+  rep 20/25: k>0.7=21  C1 rho=0.62 auc=0.79  cured=100%
+Start sampling
+  rep 21/25: k>0.7=14  C1 rho=0.58 auc=0.69  cured=100%
+Start sampling
+  rep 22/25: k>0.7=4  C1 rho=0.31 auc=0.19  cured=100%
+Start sampling
+  rep 23/25: k>0.7=19  C1 rho=0.78 auc=0.87  cured=100%
+Start sampling
+  rep 24/25: k>0.7=17  C1 rho=0.78 auc=0.82  cured=100%
+Start sampling
+  rep 25/25: k>0.7=25  C1 rho=0.69 auc=0.87  cured=100%
+
+================ REPLICATED GLMM (mean +/- MCSE over replicates) ================
+C1  Spearman(leverage,k_full) = 0.625 +/- 0.027   |  AUC(k>0.7) = 0.756 +/- 0.031
+    pooled over 2036 folds: Spearman=0.613  AUC=0.831
+C2  cured fraction = 100.0% +/- 0.0%   (mean k_full 0.50 -> k_rb 0.01)
+    pooled: 329 folds with k_full>0.7 ; 0 still >0.7 after RB
+H5  accuracy vs reloo-gold (10 reloo reps, 124 high-k folds): RB RMSE=0.012  PSIS RMSE=0.086
+null device 
+          1 
+
+Wrote figure: replicate_glmm.png

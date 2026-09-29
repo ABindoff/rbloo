@@ -1,0 +1,31 @@
+Compiling Stan program...
+Start sampling
+M2 (NB): PSIS total -654.7  max k=0.51  #(k>0.2)=5
+5 problematic observation(s) found.
+The model will be refit 5 times.
+
+Fitting model 1 out of 5 (leaving out observation 8)
+Start sampling
+
+Fitting model 2 out of 5 (leaving out observation 49)
+Start sampling
+
+Fitting model 3 out of 5 (leaving out observation 115)
+Start sampling
+
+Fitting model 4 out of 5 (leaving out observation 143)
+Start sampling
+
+Fitting model 5 out of 5 (leaving out observation 167)
+Start sampling
+M2 corrected (reloo k>0.2, 5 refits, 39s): total -654.7  (moved +0.0 nats)
+
+================ E-decision, with M2 corrected to exact ================
+M1 total elpd:  PSIS -615.5 | RB -651.6 | reloo(0.7) -643.7
+M2 total elpd:  PSIS -654.7 | corrected(reloo k>0.2) -654.7
+
+  PSIS-LOO (naive, both models)       elpd_diff =  +39.2  (SE  8.0, z=+4.9)  [significant]
+  reloo k>0.7 (M1) vs exact M2        elpd_diff =  +11.0  (SE  3.2, z=+3.4)  [significant]
+  RB-LOO (M1) vs exact M2  <-- honest  elpd_diff =   +3.1  (SE  3.0, z=+1.0)  [not significant]
+
+M2 correction = +0.0 nats (negligible vs the model gap)

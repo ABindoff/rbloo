@@ -1,0 +1,36 @@
+Poisson random-slope GLMM: J=30 groups, N=71 obs
+Compiling Stan program...
+Start sampling
+Warning messages:
+1: There were 2 divergent transitions after warmup. See
+https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+to find out why this is a problem and how to eliminate them. 
+2: Examine the pairs() plot to diagnose sampling problems
+ 
+rb_loo MV-GLMM engine: p_re=2
+PSIS-LOO #(k>0.7)=9 (max 1.05);  RB-LOO #(k>0.7)=0 (max 0.58)
+
+================ MV-GLMM RB-LOO exactness ================
+  folds refit: 16   (k range 0.26-1.05)
+  RMSE vs exact refit:  RB-LOO=0.0167   PSIS-LOO=0.5215
+  mean|error|:          RB-LOO=0.0103   PSIS-LOO=0.1895
+  high-k folds only:    RB-LOO=0.0220   PSIS-LOO=0.7370
+
+  per-fold (sorted by k):
+      k    e_rb  e_full e_exact
+ 0.2640 -0.7236 -0.7191 -0.7227
+ 0.2932 -1.2713 -1.2655 -1.2644
+ 0.3494 -2.0633 -2.0387 -2.0811
+ 0.3621 -0.7548 -0.7399 -0.7587
+ 0.3697 -0.3968 -0.3962 -0.3913
+ 0.4172 -1.4998 -1.4788 -1.5050
+ 0.4678 -4.8482 -4.8661 -4.8600
+ 0.4755 -0.4925 -0.4339 -0.4876
+ 0.7123 -0.5930 -0.6012 -0.5924
+ 0.7316 -0.7257 -0.6761 -0.7147
+ 0.7668 -1.0401 -0.8956 -1.0386
+ 0.7838 -2.1913 -2.0207 -2.1948
+ 0.7840 -2.3773 -2.3628 -2.3735
+ 0.7975 -2.5071 -2.5170 -2.5027
+ 0.8938 -4.3592 -3.8619 -4.3287
+ 1.0521 -6.0955 -4.1295 -6.1482

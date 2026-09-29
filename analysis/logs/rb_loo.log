@@ -1,0 +1,18 @@
+  ...replicate 15/60
+  ...replicate 30/60
+  ...replicate 45/60
+  ...replicate 60/60
+
+================ GATE G1 RESULTS ================
+replicates=60  folds=2880  (k_full>0.7: 128 folds; refit subset n=696)
+H1  Spearman(pooling/structural leverage, k_full), per-replicate mean = 0.772  (MCSE 0.013)
+H1  Spearman(pooling/structural leverage, k_full), pooled over folds  = 0.754            [thr >=0.60 PASS]
+H1  AUC(k_full>0.7 ~ structural leverage)         = 0.961            [thr >=0.80 PASS]
+H2  elpd RMSE vs refit:  RB-LOO=0.0257  PSIS-LOO=0.1114  ratio=0.23  [thr <=0.50 PASS]
+H2  RB closer to refit than PSIS: 83% of subset folds
+H2  high-k folds only: RB RMSE=0.0481  PSIS RMSE=0.2106
+H3  cured (k_base<0.7 | k_full>0.7) = 100%   (mean k: 0.27 -> -0.02)  [thr >=80% PASS]
+null device 
+          1 
+
+Wrote figure: rb_loo_gateG1.png

@@ -1,0 +1,15 @@
+2026-09-29 11:56:04  exit=0  14s  s_scaling.R
+2026-09-29 11:56:07  exit=0  17s  rb_loo.R
+2026-09-29 11:56:17  exit=0  10s  p3_base_leverage.R
+2026-09-29 11:56:21  exit=0  31s  e_basestress.R
+2026-09-29 11:56:36  exit=0  46s  bjlm_changepoint_rb.R
+2026-09-29 11:58:52  exit=0  182s  ereal_epilepsy.R
+2026-09-29 12:03:32  exit=0  280s  validate_mv_gaussian.R
+2026-09-29 12:08:43  exit=0  311s  validate_mv_glmm.R
+2026-09-29 12:08:49  exit=0  779s  emm_moment_match.R
+2026-09-29 12:14:53  exit=0  1143s  adjudicate.R
+2026-09-29 12:15:30  exit=0  1180s  replicate_glmm.R
+2026-09-29 12:36:23  exit=0  2433s  ereal_epilepsy_olre.R
+2026-09-29 12:37:54  exit=0  91s  verify_m2_full.R
+2026-09-29 12:37:54  exit=0  0s  make_decision_fig.R
+done

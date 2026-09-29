@@ -1,0 +1,22 @@
+
+================ E-basestress : does reloo falsify RB where RB's own IS is stressed? ================
+folds=2340   PSIS k_full>0.7: 772   RB k_base>0.7 (FLAGGED): 65
+
+(i) RB's base-IS IS genuinely stressed here (unlike the singleton-only experiments).
+
+(ii) RB accuracy vs EXACT refit, split by RB's own diagnostic:
+     RB elpd RMSE vs refit | k_base<=0.7 (unflagged): 0.047
+     RB elpd RMSE vs refit | k_base >0.7 (FLAGGED)  : 0.417   <- RB is NOT exact here (honest limit)
+     PSIS elpd RMSE vs refit (all folds)            : 0.374
+
+(iii) The refit flag catches the folds where RB actually diverges from exact:
+     AUC( |RB-refit|>0.25  ~  k_base )    = 0.980
+     AUC( |RB-refit|>0.25  ~  L_base )    = 0.869
+
+     Combined triage (RB on 2275 unflagged + refit on 65 flagged folds):
+       elpd RMSE vs exact = 0.046   (RB-only=0.083, PSIS-only=0.374)
+       refit cost: 65 / 2340 folds (3%) vs 100% for full brute-force LOO
+null device 
+          1 
+
+Wrote figure: e_basestress.png

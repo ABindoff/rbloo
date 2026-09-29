@@ -1,0 +1,20 @@
+Compiling Stan program...
+Start sampling
+rb_loo  (poisson GLMM; N=236 obs, G=236 groups)
+  elpd_rb = -651.6    elpd_full(PSIS) = -615.5
+  PSIS-LOO : #(k>0.7) = 99  (max 1.35)
+  RB-LOO   : #(k>0.7) = 0  (max 0.35)   <- fiber failures removed
+  refit_flag: none (all RB-LOO k <= 0.70) -> no refits needed
+
+PSIS-LOO: #(k>0.7)=99 / 236  max k=1.35
+
+============ E-real OLRE : epilepsy Poisson-lognormal overdispersion ============
+C1  Spearman(structural leverage, k_full)=0.59   AUC(k>0.7)=0.80
+C2  cure: PSIS #(k>0.7)=99 -> RB #(k>0.7)=0  (mean k 0.68 -> -0.00; max 1.35 -> 0.35)
+    MM #(k>0.7 after)=37
+Acc vs reloo-exact on 99 high-k folds (elpd RMSE): PSIS=0.632  MM=0.652  RB=0.006
+Cost: RB refits/opts=0 | MM opts=99 (142s) | reloo refits=99 (2176s)
+null device 
+          1 
+
+Wrote figure: ereal_epilepsy_olre.png

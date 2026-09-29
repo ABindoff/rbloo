@@ -61,7 +61,14 @@
 %    high-k RMSE against the gold (0.096 -> 0.048; PSIS 0.232 -> 0.211):
 %    half the reported RB "error" was gold noise. "reloo" in the text now
 %    means this exact refit; E-decision's "reloo at 0.7" rung is the exact
-%    refit of the k>0.7 folds. Still to do: regenerate every number.
+%    refit of the k>0.7 folds.
+% STATUS (2026-09-29): REGENERATED. analysis/run_all.sh re-ran every script
+%    (logs in analysis/logs/, sessionInfo beside each .rds, analysis/renv.lock);
+%    every number in the text, tables and captions was updated from those logs.
+%    Items 1 and 2 above are resolved. Text still to do: position against
+%    Riha, Jedhoff et al. (2026); reword "reloo" as "exact refit" where it
+%    means the gold; give the brms priors for the logistic study (its failure
+%    count rose 191 -> 329 on moving from rstanarm to brms defaults).
 % =====================================================================
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,amssymb,amsthm}
@@ -107,7 +114,7 @@ leverage predict these folds from the model structure and group sizes, without
 forming importance weights. In Gaussian linear mixed models the leverage reduces to
 group size, giving a design-time map that separates the $\khat_i>0.7$ folds with AUC
 $0.96$; across replicated logistic GLMMs the post-fit, weight-free predictor reaches
-AUC $0.81$. The cure for a flagged fold is integrated importance sampling
+AUC $0.83$. The cure for a flagged fold is integrated importance sampling
 (marginalise the random-effect block, importance-sample only the base parameters),
 the standing recommendation of the \texttt{loo} documentation and available in closed
 or quadrature form in the latent Gaussian literature \citep{vehtari2016glvm,
@@ -115,11 +122,12 @@ merkle2019bayesian, burkner2021efficient}. We contribute its observation-level
 specialisation for random-intercept GLMMs, an analytic Gaussian downdate and a 1-D
 quadrature for Bernoulli, binomial and Poisson responses, packaged as a drop-in
 \texttt{rb\_loo(fit)} for the Stan/\texttt{brms}/\texttt{loo} ecosystem. Against exact
-refits, this marginalised estimator (RB-LOO) is $3\times$ more accurate than moment
-matching on singleton-heavy logistic GLMMs. On an overdispersed count dataset with
-$97$ failing folds, moment matching leaves $37$ uncorrected and is no more accurate
-than raw PSIS-LOO, while RB-LOO reproduces the $82$-minute exact refit (elpd RMSE
-$0.04$) at no cost. The error changes decisions: comparing this model against a
+refits, this marginalised estimator (RB-LOO) is between $5\times$ (per replicate)
+and $10\times$ (pooled) more accurate than moment matching on singleton-heavy logistic
+GLMMs. On an overdispersed count dataset with
+$99$ failing folds, moment matching leaves $37$ uncorrected and is no more accurate
+than raw PSIS-LOO, while RB-LOO reproduces the exact refits (elpd RMSE $0.006$ nats)
+at no cost. The error changes decisions: comparing this model against a
 negative-binomial alternative, PSIS-LOO reports decisive evidence ($z=4.9$) and
 \texttt{reloo} at the recommended threshold reports significant evidence ($z=3.4$)
 for the more complex model, where an exact fold-wise analysis, reproduced by RB-LOO,
@@ -171,7 +179,7 @@ per-observation Fisher information is constant, so the leverage reduces to group
 size and the predictor is a design-time map, available before the data are seen; it
 separates the $\khat_i>0.7$ folds with AUC $0.96$. For GLMMs the predictor uses the
 fitted variance component and Fisher weights, so it requires one model fit, but
-still no importance weights and no case deletion, and reaches AUC $0.81$ on
+still no importance weights and no case deletion, and reaches AUC $0.83$ on
 replicated logistic models with heterogeneous group sizes. We are not aware of prior
 work mapping the pooling factor to PSIS-LOO reliability.
 
@@ -399,12 +407,14 @@ leverage. Hence the base leverage is an approximate, closed-form predictor of th
 residual base-$\khat$ after Rao--Blackwellisation.
 \end{proposition}
 Empirically the one-step base influence predicts the actual $\sigma_u$
-leave-one-out shift at correlation $0.987$ and the residual base-$\khat$ at Spearman
-$0.62$--$0.71$ in the strained regime; being first-order, it under-shoots the two
-largest shifts, so we use it as a predictor and diagnostic, not an exact identity.
-As a practical flag the residual base-$\khat$ itself is used directly, and
-Section~\ref{sec:experiments} shows either quantity catches the folds where RB-LOO
-diverges from an exact refit (AUC $0.90$--$0.93$).
+leave-one-out shift at correlation $0.987$. Its rank correlation with the residual
+base-$\khat$ is weaker (Spearman $0.46$ over $1600$ replicated few-groups folds,
+$0.48$ among the high-fiber-leverage folds RB-LOO is applied to), although it flags
+base-$\khat>0.7$ with AUC $0.90$; being first-order, it under-shoots the two largest
+shifts, so we use it as a predictor and diagnostic, not an exact identity. As a
+practical flag the residual base-$\khat$ itself is used directly, and
+Section~\ref{sec:experiments} shows it catches the folds where RB-LOO diverges from
+an exact refit with AUC $0.98$, against $0.87$ for the base leverage.
 
 \paragraph{Worked example (Gaussian random intercept).} With base
 $(\mu,\tau=\log\sigma_u)$, fiber $\alpha$, $\sigma$ known, and residual
@@ -510,15 +520,16 @@ targets the \texttt{loo} ecosystem as a drop-in.
 
 All simulations are replicated and reported with Monte Carlo standard error
 (MCSE); point estimates from single datasets are noisy at the group sizes that
-produce PSIS failures. Software versions: \texttt{R} 4.6.0, \texttt{loo} 2.9.0,
-\texttt{brms} 2.23.0 with \texttt{cmdstan}/\texttt{rstan}; the Gaussian case uses
-a hand-written conjugate Gibbs sampler.
+produce PSIS failures. Software versions: \texttt{R} 4.6.1, \texttt{loo} 2.10.1,
+\texttt{brms} 2.23.0 with \texttt{rstan} 2.32.7, \texttt{rbloo} 0.2.0; the
+Gaussian case uses a hand-written conjugate Gibbs sampler.
 
 \paragraph{What ``matches exact refit'' does and does not show.} On a singleton
-fold RB-LOO and \texttt{reloo} compute the same marginal integral (RB-LOO by
-quadrature over the random-effect prior, \texttt{reloo} by refitting and resampling
-the dropped level from that same prior), so agreement there confirms that RB-LOO
-computes the intended quantity accurately but cannot by itself falsify it. The
+fold RB-LOO and the exact refit compute the same marginal integral over the dropped
+level (RB-LOO on importance-weighted full-data draws, the refit on the refit's own
+draws; both integrate the level by quadrature rather than sampling it, as
+\texttt{brms::reloo} would), so agreement there confirms that RB-LOO computes the
+intended quantity accurately but cannot by itself falsify it. The
 informative comparison on those folds is against PSIS-LOO and moment matching, which
 target the same quantity and get it wrong. The independent test, where \texttt{reloo}
 can falsify RB-LOO because RB-LOO's own base importance sampling is an approximation,
@@ -535,10 +546,11 @@ $2880$ folds, $128$ PSIS failures; conjugate Gibbs, with a brute-force refit gol
 standard on a leverage-stratified subset) is the design-time case, where the
 per-observation Fisher information is constant and structural leverage reduces to
 group size. The logistic GLMM ($25$ replicates, $50$ groups of heterogeneous size;
-$2036$ folds, $191$ failures; MCMC fits, \texttt{reloo} gold) is the post-fit case,
+$2036$ folds, $329$ failures; \texttt{brms} fits with default priors, exact-refit
+gold) is the post-fit case,
 where the leverage's group-size content still contributes because group sizes vary.
 Structural leverage separates the $\khat_i>0.7$ folds a priori (AUC $0.96$ and
-$0.81$), and RB-LOO cures every failure at zero refit cost, with elpd RMSE against
+$0.83$), and RB-LOO cures every failure at zero refit cost, with elpd RMSE against
 exact refit well below PSIS-LOO on the high-$\khat$ folds (Table~\ref{tab:sim};
 Figure~\ref{fig:g1} shows the Gaussian case). We report per-replicate Spearman with
 MCSE as primary, since folds within a fit are not independent and the pooled AUC is
@@ -552,8 +564,8 @@ folds.}\label{tab:sim}
 \toprule
 study & failures & C1 Spearman & C1 AUC & cured & RMSE (RB / PSIS)\\
 \midrule
-Gaussian LMM ($60$ reps)  & $128$ & $0.77\pm0.01$ & $0.96$ & $100\%$ & $0.096 / 0.232$\\
-Logistic GLMM ($25$ reps) & $191$ & $0.61\pm0.03$ & $0.81$ & $100\%$ & $0.015 / 0.060$\\
+Gaussian LMM ($60$ reps)  & $128$ & $0.77\pm0.01$ & $0.96$ & $100\%$ & $0.048 / 0.211$\\
+Logistic GLMM ($25$ reps) & $329$ & $0.63\pm0.03$ & $0.83$ & $100\%$ & $0.012 / 0.086$\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -562,7 +574,7 @@ Logistic GLMM ($25$ reps) & $191$ & $0.61\pm0.03$ & $0.81$ & $100\%$ & $0.015 / 
 \includegraphics[width=\textwidth]{../rb_loo_gateG1.png}
 \caption{Gaussian LMM. Left: a-priori structural leverage predicts PSIS-LOO $\khat$
 (AUC $0.96$). Right: RB-LOO and PSIS-LOO elpd against the brute-force refit on all
-$696$ refit folds, RMSE $0.050$ and $0.123$ (Table~\ref{tab:sim} reports the $128$
+$696$ refit folds, RMSE $0.026$ and $0.111$ (Table~\ref{tab:sim} reports the $128$
 high-$\khat$ folds only).}\label{fig:g1}
 \end{figure}
 
@@ -571,13 +583,13 @@ high-$\khat$ folds only).}\label{fig:g1}
 We refit the logistic GLMM design in \texttt{brms} (six replicate datasets, $77$
 high-$\khat$ folds) and compared PSIS-LOO, moment matching
 \citep{paananen2021implicitly}, and RB-LOO on the high-$\khat$ folds against
-\texttt{reloo} gold. Moment matching performs one optimisation per high-$\khat$ fold;
+exact-refit gold. Moment matching performs one optimisation per high-$\khat$ fold;
 RB-LOO performs none. Per-replicate elpd RMSE against the exact refit (mean $\pm$
-MCSE) is $0.094\pm0.025$ for PSIS-LOO, $0.081\pm0.026$ for moment matching, and
-$0.032\pm0.008$ for RB-LOO, so RB-LOO is about $2.5\times$ more accurate than moment
-matching (pooled over folds, $3\times$: $0.140$, $0.131$, $0.044$). Both RB-LOO and
+MCSE) is $0.088\pm0.028$ for PSIS-LOO, $0.083\pm0.025$ for moment matching, and
+$0.015\pm0.003$ for RB-LOO, so RB-LOO is about $5.6\times$ more accurate than moment
+matching (pooled over folds, $9.7\times$: $0.140$, $0.132$, $0.014$). Both RB-LOO and
 moment matching drive every $\khat_i$ below $0.7$; the difference is accuracy and
-cost. Moment matching barely improves on PSIS-LOO ($0.131$ vs $0.140$) because an
+cost. Moment matching barely improves on PSIS-LOO ($0.132$ vs $0.140$) because an
 affine transformation of the conditional draws cannot represent a data-driven
 singleton random effect reverting to its prior under deletion, which is what RB-LOO
 marginalises in closed form. Figure~\ref{fig:emm} shows the high-$\khat$ folds
@@ -591,18 +603,15 @@ and PSIS-LOO (red) scatter above it.}\label{fig:emm}
 \end{figure}
 
 % ---- E-real ----
-% REGENERATE BEFORE SUBMISSION (see the header block): the "five PSIS
-% failures" and "AUC 0.84" below are the most exposed numbers in the paper.
-% Three folds sit within one r_eff-perturbation (0.058) of the 0.7 cut, and
-% a plain re-run on the current toolchain already gives eight failures.
+% Regenerated 2026-09-29: four PSIS failures (was five), AUC 0.84 unchanged.
 \subsection{Real data: epilepsy (E-real)}\label{sec:ereal}
 The \texttt{brms::epilepsy} data holds $236$ seizure counts on $59$ patients over
 four visits, overdispersed and a known PSIS-LOO stressor. A patient-effect Poisson
 model, $\texttt{count}\sim\texttt{zBase}*\texttt{Trt}+\texttt{zAge}+(1\mid\texttt{patient})$
-evaluated with one \texttt{rb\_loo(fit)} call, produces only five PSIS failures
+evaluated with one \texttt{rb\_loo(fit)} call, produces only four PSIS failures
 (four visits per patient). RB-LOO cures them and is the most accurate estimator
-against \texttt{reloo} (elpd RMSE $0.72$, versus PSIS-LOO $1.76$ and moment matching
-$0.77$), but with constant group size the leverage's discrimination is fitted-mean
+against the exact refit (elpd RMSE $0.017$, versus PSIS-LOO $1.19$ and moment matching
+$0.17$), but with constant group size the leverage's discrimination is fitted-mean
 driven rather than group-size driven (AUC $0.84$); the design-time claim is carried
 by the simulations of Section~\ref{sec:sim}. The observation-level model below is
 the real stressor.
@@ -611,25 +620,26 @@ the real stressor.
 modelled by an observation-level random effect (a Poisson-lognormal),
 $\texttt{count}\sim\texttt{zBase}*\texttt{Trt}+\texttt{zAge}+(1\mid\texttt{obs})$, in
 which every observation is its own singleton group: the maximally data-driven
-regime. Here PSIS-LOO fails on \textbf{97 of 236} folds (max $\khat=1.34$).
+regime. Here PSIS-LOO fails on \textbf{99 of 236} folds (max $\khat=1.35$).
 \begin{itemize}
-\item \textbf{C1.} Structural leverage predicts the failures with Spearman $0.60$
+\item \textbf{C1.} Structural leverage predicts the failures with Spearman $0.59$
 and AUC $0.80$ (with this many failures $\khat$ is no longer floored, so the rank
 correlation is strong too). The groups are again all singletons, so the predictor is
 monotone in the fitted count (large counts are influential) rather than
 group-size driven.
-\item \textbf{C2.} RB-LOO cures all $97$ (mean $\khat$ $0.68\to-0.01$; max
-$1.34\to0.35$). Moment matching leaves $37$ of the $97$ folds with $\khat>0.7$; it
+\item \textbf{C2.} RB-LOO cures all $99$ (mean $\khat$ $0.68\to0.00$; max
+$1.35\to0.35$). Moment matching leaves $37$ of the $99$ folds with $\khat>0.7$; it
 does not fix the singleton-driven failures.
-\item \textbf{Accuracy} against \texttt{reloo} on all $97$ high-$\khat$ folds
-(elpd RMSE): PSIS-LOO $0.638$, moment matching $0.658$, RB-LOO $\mathbf{0.041}$,
-so RB-LOO is about $15\times$ more accurate than either and moment matching is here
-no better than raw PSIS-LOO. RB-LOO matches the exact refit to within $0.04$ nats;
+\item \textbf{Accuracy} against the exact refit on all $99$ high-$\khat$ folds
+(elpd RMSE): PSIS-LOO $0.632$, moment matching $0.652$, RB-LOO $\mathbf{0.006}$,
+so RB-LOO is two orders of magnitude more accurate than either and moment matching
+is here no better than raw PSIS-LOO. RB-LOO matches the exact refit to within
+$0.01$ nats;
 PSIS-LOO and moment matching are systematically over-optimistic, most on the
 extreme-count folds (Figure~\ref{fig:ereal_olre}, right).
 \item \textbf{Cost.} RB-LOO performs $0$ optimisations; moment matching performs
-$97$ ($8$ min); \texttt{reloo} performs $97$ exact refits ($82$ minutes) for the
-answer RB-LOO returns at once.
+$99$ ($2.4$ minutes); the exact refits take $99$ \texttt{brms} fits ($36$ minutes,
+run alongside other jobs) for the answer RB-LOO returns at once.
 \end{itemize}
 On a recognised PSIS-LOO stressor, then, the state-of-the-art importance-sampling
 cure misses a third of the failures and is no more accurate than the incumbent,
@@ -638,10 +648,10 @@ while RB-LOO reproduces the exact refit at no cost (Figure~\ref{fig:ereal_olre})
 \begin{figure}[tbp]\centering
 \includegraphics[width=\textwidth]{../ereal_epilepsy_olre.png}
 \caption{Epilepsy, observation-level overdispersion model. Left: structural leverage
-predicts PSIS-LOO $\khat$ (AUC $0.80$) across $97$ failures. Right: against the exact
+predicts PSIS-LOO $\khat$ (AUC $0.80$) across $99$ failures. Right: against the exact
 refit, RB-LOO (blue) matches while PSIS-LOO (red) and moment matching (orange) are
-over-optimistic, most on the extreme-count folds (RMSE $0.041$ against $0.638$ and
-$0.658$).}\label{fig:ereal_olre}
+over-optimistic, most on the extreme-count folds (RMSE $0.006$ against $0.632$ and
+$0.652$).}\label{fig:ereal_olre}
 \end{figure}
 
 % ---- E-decision ----
@@ -652,28 +662,29 @@ above, and $M_2$, a negative-binomial regression
 ($\texttt{count}\sim\texttt{zBase}*\texttt{Trt}+\texttt{zAge}$, \texttt{negbinomial}),
 which captures overdispersion without a per-observation latent. These are
 near-equivalent predictive models, but $M_1$'s per-observation random effect makes
-PSIS-LOO fail on $97$ of its folds while $M_2$'s PSIS-LOO is clean (no $\khat>0.7$).
+PSIS-LOO fail on $99$ of its folds while $M_2$'s PSIS-LOO is clean (no $\khat>0.7$).
 Their elpd difference is
 \begin{itemize}
-\item PSIS-LOO (naive default): $\Delta\elpd = +39.3\pm8.0$ ($z=4.9$), $M_1$
+\item PSIS-LOO (naive default): $\Delta\elpd = +39.2\pm8.0$ ($z=4.9$), $M_1$
 decisively preferred;
 \item \texttt{reloo} at the recommended $\khat>0.7$ threshold:
 $\Delta\elpd = +11.0\pm3.2$ ($z=3.4$), $M_1$ still significantly preferred;
-\item RB-LOO (zero refits): $\Delta\elpd = +3.1\pm3.1$ ($z=1.0$), the two models
+\item RB-LOO (zero refits): $\Delta\elpd = +3.1\pm3.0$ ($z=1.0$), the two models
 indistinguishable.
 \end{itemize}
 The \texttt{loo\_compare} standard error $\sqrt{N}\,\mathrm{sd}(d_i)$ is itself
 uncertain and mildly anti-conservative \citep{sivula2020uncertainty}, so we read the
-$z$-values as descriptive; the robust finding is the shift $39.3\to11.0\to3.1$, which
+$z$-values as descriptive; the robust finding is the shift $39.2\to11.0\to3.1$, which
 does not depend on the standard error. To adjudicate, we exact-refit $40$ folds
 stratified across the $\khat$ range. RB-LOO matches the exact refit fold-by-fold
-(RMSE $0.017$, mean bias $+0.001$), whereas PSIS-LOO is over-optimistic with a bias
-that grows in $\khat$ (mean $+0.088$; $+0.207$ on the $\khat>0.7$ folds), and is
-already biased on the $0.55$--$0.7$ folds ($+0.092$) that \texttt{reloo} at threshold
+(RMSE $0.004$, mean bias $+0.001$), whereas PSIS-LOO is over-optimistic with a bias
+that grows in $\khat$ (mean $+0.087$; $+0.207$ on the $\khat>0.7$ folds), and is
+already biased on the $0.55$--$0.7$ folds ($+0.091$) that \texttt{reloo} at threshold
 $0.7$ does not refit. The standard \texttt{reloo} remedy therefore inherits residual
 PSIS over-optimism on its sub-threshold folds; its $+11.0$ is itself optimistic, and
-RB-LOO's $+3.1$, quadrature-converged (stable to $0.1$ nat across grids from
-$\pm6\sigma$ to $\pm16\sigma$) and validated fold-wise against exact refits, is the
+RB-LOO's $+3.1$, quadrature-converged (the model's total RB-LOO elpd changes by
+$10^{-7}$ nats between $15$ and $41$ adaptive Gauss--Hermite nodes) and validated
+fold-wise against exact refits, is the
 correct verdict. The comparison is consistent: each model's elpd is computed by a
 method accurate for that model. $M_1$'s failing per-observation effect is what RB-LOO
 corrects (validated to the exact refit); $M_2$ has no random effect, its PSIS-LOO is
@@ -708,14 +719,14 @@ falsify it.
 \item RB-LOO's residual base-$\khat$ exceeds $0.7$ on $65$ folds, so RB-LOO is
 strained here, unlike the singleton experiments.
 \item RB-LOO is not exact on the flagged folds: elpd RMSE against the exact refit is
-$0.068$ on the unflagged folds (base-$\khat\le0.7$) but $0.532$ on the flagged folds
+$0.047$ on the unflagged folds (base-$\khat\le0.7$) but $0.417$ on the flagged folds
 (base-$\khat>0.7$), so RB-LOO's own diagnostic tracks its own error.
 \item The residual base-$\khat$ separates the folds where RB-LOO diverges from the
-exact refit (by more than $0.25$ nats) with AUC $0.93$; the base leverage (T2) does
-so at AUC $0.90$.
+exact refit (by more than $0.25$ nats) with AUC $0.98$; the base leverage (T2) does
+so at AUC $0.87$.
 \item Applying RB-LOO on the unflagged folds and an exact refit on the flagged folds
-gives elpd RMSE $0.067$ against exact, refitting only $3\%$ of folds, against
-$0.111$ for RB-LOO alone and $0.389$ for PSIS-LOO.
+gives elpd RMSE $0.046$ against exact, refitting only $3\%$ of folds, against
+$0.083$ for RB-LOO alone and $0.374$ for PSIS-LOO.
 \end{itemize}
 Here \texttt{reloo} does reveal RB-LOO error, where the flag predicts, and the
 two-level triage delivers refit-quality LOO at a few percent of the refit cost
@@ -739,8 +750,11 @@ conditional degrades. A moment-matched Gaussian conditional stays calibrated acr
 sparsity and sharpness (Kolmogorov--Smirnov statistic $0.018$ to $0.043$), and the
 raw Fisher/pooling approximation is adequate except at extreme change-point sharpness
 ($\rho=20$: KS $0.060$ against the $0.048$ critical value), where the mode$\neq$mean
-gap and the dropped curvature bite. The degradation is monotone and predictable,
-which is the limit of the method for non-conjugate blocks.
+gap and the dropped curvature bite. The boundary is indicative rather than sharp: the
+Fisher approximation also narrowly misses at $\rho=3$ ($0.049$) while passing at
+$\rho=8$, and with eleven tests at the $5\%$ level one or two exceedances are expected
+by chance (the exact conditional itself reaches $0.050$ at $\rho=20$). This is the
+limit of the method for non-conjugate blocks.
 
 % ---- S-scaling ----
 \subsection{Efficiency in the number of draws (E-Sscaling)}\label{sec:sscaling}
@@ -751,8 +765,8 @@ slowly in $S$; RB-LOO marginalises the offending direction, so its weights have 
 variance and its estimate converges quickly. On the same Gaussian LMM design, drawing
 one long conjugate chain and subsampling its first $S$ draws (so only $S$ varies), we
 measure elpd RMSE against exact refit on the high-$\khat$ folds over
-$S\in\{250,\dots,8000\}$ (Figure~\ref{fig:sscaling}). RB-LOO at $S=250$ (RMSE $0.17$)
-is already more accurate than PSIS-LOO at $S=8000$ (RMSE $0.27$), roughly an order of
+$S\in\{250,\dots,8000\}$ (Figure~\ref{fig:sscaling}). RB-LOO at $S=250$ (RMSE $0.16$)
+is already more accurate than PSIS-LOO at $S=8000$ (RMSE $0.26$), roughly an order of
 magnitude fewer draws, and over this range PSIS-LOO improves far more slowly and
 plateaus well above RB-LOO. PSIS-LOO remains consistent as $S\to\infty$, but its
 convergence on infinite-variance folds is slow enough that in practice it does not
@@ -780,9 +794,10 @@ block conditional is Gaussian in any dimension, so the leave-one-out downdate be
 a $p\times p$ matrix downdate (Proposition~\ref{thm:t1}) that stays closed-form and
 exact; for GLMMs the multivariate case is a low-dimensional quadrature over the true
 conditional (feasible for $p\le3$). The \texttt{rbloo} package implements both, and
-we validate them fold-by-fold against brute-force refits (elpd RMSE $\approx0.03$
-nats vs the exact refit on a random intercept-plus-slope model, against $\approx0.5$
-for PSIS-LOO). Crossed or multiple grouping factors are the genuinely hard case: a
+we validate them fold-by-fold against brute-force refits on random
+intercept-plus-slope models (elpd RMSE against the exact refit $0.024$ nats for the
+Gaussian model and $0.017$ for a Poisson GLMM, against $0.26$ and $0.52$ for
+PSIS-LOO). Crossed or multiple grouping factors are the genuinely hard case: a
 deleted observation loads on several fibers at once and there is no single block to
 collapse, so the package falls back to plain PSIS-LOO, which we name as out of scope
 rather than degrade silently.
@@ -819,13 +834,13 @@ hierarchical models on which the pooling factor is exact (Gaussian) or
 well-approximated; we make no claim where it is unavailable (e.g. multiple crossed
 grouping factors).
 \item \textbf{``Matches exact refit'' is estimand-shared on singleton folds}, where
-\texttt{reloo} and RB-LOO compute the same integral, so it cannot falsify RB-LOO
+the exact refit and RB-LOO compute the same integral, so it cannot falsify RB-LOO
 there; the meaningful comparison on those folds is against PSIS-LOO and moment
 matching. The independent falsification is E-basestress (Section~\ref{sec:basestress}),
 where RB-LOO does err and the flag catches it.
 \item \textbf{Pooled figures over-count.} Folds within a fit are not independent;
 we report per-replicate statistics with MCSE as primary (e.g. E-MM per-replicate
-$2.5\times$ vs the pooled $3.0\times$) and flag pooled AUCs as optimistic about
+$5.6\times$ vs the pooled $9.7\times$) and flag pooled AUCs as optimistic about
 effective sample size.
 \item RB-LOO targets the integrated predictive; every accuracy comparison uses a
 refit / \texttt{reloo} with the same target. The integrand is analytic (Gaussian),
@@ -836,22 +851,24 @@ transformation at default settings; we did not sweep its tuning, and we did not 
 mixture importance sampling \citep{silva2024robust}, an alternative cure we discuss
 but do not benchmark.
 \item The base leverage is the theoretically-correct base-IS-failure predictor but
-is empirically close to the pooling factor / residual base-$\khat$ for flagging RB
-residual failures (AUC $0.90$ vs $0.93$); we present it as explanation, with the
-residual base-$\khat$ as the operational flag.
+is empirically weaker than the residual base-$\khat$ for flagging RB residual
+failures (AUC $0.87$ vs $0.98$); we present it as explanation, with the residual
+base-$\khat$ as the operational flag.
 \end{itemize}
 
 % =====================================================================
 \section*{Reproducibility}
 % =====================================================================
 All results are produced by the scripts listed below (in \texttt{analysis/} in the
-repository; \texttt{R} 4.6.0, \texttt{loo}
-2.9.0, \texttt{brms} 2.23.0 with \texttt{rstan} 2.32.7 / \texttt{cmdstan} 2.38.0;
-GLMM fits use $4$ chains of $1000$--$2000$ iterations; seeds are fixed in each
-script). The RB-LOO estimator is implemented once in the \texttt{rbloo} package
-(\texttt{rb\_loo()}); the real-data results call it directly, and the simulation
-studies use a self-contained reference implementation of the identical estimator
-(agreeing up to the quadrature grid).
+repository; \texttt{R} 4.6.1, \texttt{loo} 2.10.1, \texttt{brms} 2.23.0 with
+\texttt{rstan} 2.32.7, \texttt{rbloo} 0.2.0; GLMM fits use $4$ chains of
+$1000$--$2000$ iterations; seeds are fixed in each script). Every RB-LOO and PSIS-LOO
+number, and every exact-refit gold standard, is computed by the \texttt{rbloo}
+package: the \texttt{brms} experiments call \texttt{rb\_loo(fit)}, and the
+conjugate-Gibbs experiments pass their draws to the same engine.
+\texttt{analysis/run\_all.sh} regenerates everything, \texttt{analysis/REPRODUCE.md}
+maps each result to its script and output, and \texttt{analysis/renv.lock} records
+the package versions.
 
 \begin{center}\small
 \begin{tabular}{lll}
@@ -863,8 +880,10 @@ Logistic GLMM, replicated & Tab.~\ref{tab:sim} & \texttt{replicate\_glmm.R}\\
 Moment-matching head-to-head (E-MM) & Fig.~\ref{fig:emm} & \texttt{emm\_moment\_match.R}\\
 Real data, patient effect & \S\ref{sec:ereal} & \texttt{ereal\_epilepsy.R}\\
 Real data, overdispersion stressor & Fig.~\ref{fig:ereal_olre} & \texttt{ereal\_epilepsy\_olre.R}\\
-Model selection (E-decision) & Fig.~\ref{fig:decision} & \texttt{e\_decision.R}, \texttt{verify\_m2\_full.R}, \texttt{adjudicate.R}\\
+Model selection (E-decision) & Fig.~\ref{fig:decision} & \texttt{verify\_m2\_full.R}, \texttt{adjudicate.R}\\
 RB-LOO's own limit (E-basestress) & Fig.~\ref{fig:basestress} & \texttt{e\_basestress.R}\\
+Base leverage (Proposition~\ref{thm:t2}) & \S\ref{sec:theory} & \texttt{verify\_base\_leverage.R}, \texttt{p3\_base\_leverage.R}\\
+Random-slope validations & \S\ref{sec:experiments} & \texttt{validate\_mv\_gaussian.R}, \texttt{validate\_mv\_glmm.R}\\
 Linearisation boundary (E-M5) & \S\ref{sec:boundary} & \texttt{bjlm\_changepoint\_rb.R}\\
 Draw-count efficiency (E-Sscaling) & Fig.~\ref{fig:sscaling} & \texttt{s\_scaling.R}\\
 \bottomrule

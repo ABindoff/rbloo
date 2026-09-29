@@ -1,0 +1,25 @@
+  rep  1/12 : 2 high-k folds (cumulative 2)
+  rep  2/12 : 4 high-k folds (cumulative 6)
+  rep  3/12 : 2 high-k folds (cumulative 8)
+  rep  4/12 : 3 high-k folds (cumulative 11)
+  rep  5/12 : 2 high-k folds (cumulative 13)
+  rep  6/12 : 3 high-k folds (cumulative 16)
+  rep  7/12 : 3 high-k folds (cumulative 19)
+  rep  8/12 : 3 high-k folds (cumulative 22)
+  rep  9/12 : 1 high-k folds (cumulative 23)
+  rep 10/12 : 3 high-k folds (cumulative 26)
+  rep 11/12 : 5 high-k folds (cumulative 31)
+  rep 12/12 : 3 high-k folds (cumulative 34)
+
+================ E-Sscaling : elpd RMSE vs refit on high-k folds ================
+  pooled high-k folds: 34
+  S=  250 :  PSIS-LOO RMSE=0.615   RB-LOO RMSE=0.160
+  S=  500 :  PSIS-LOO RMSE=0.377   RB-LOO RMSE=0.113
+  S= 1000 :  PSIS-LOO RMSE=0.356   RB-LOO RMSE=0.080
+  S= 2000 :  PSIS-LOO RMSE=0.316   RB-LOO RMSE=0.032
+  S= 4000 :  PSIS-LOO RMSE=0.290   RB-LOO RMSE=0.035
+  S= 8000 :  PSIS-LOO RMSE=0.264   RB-LOO RMSE=0.030
+null device 
+          1 
+
+Wrote figure: s_scaling.png

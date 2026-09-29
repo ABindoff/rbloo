@@ -25,7 +25,8 @@ refit has lost the observation's group. The negative-binomial model in
 | Figure (E-decision) | `make_decision_fig.R` | `e_decision.png` | needs `e_decision.rds`, `adjudicate.rds` |
 | Section E-basestress | `e_basestress.R` | `e_basestress.rds`, `.png` | conjugate Gibbs |
 | Section E-Sscaling | `s_scaling.R` | `s_scaling.rds`, `.png` | conjugate Gibbs |
-| Theorem T2 numbers (0.987; Spearman 0.62 to 0.71) | `p3_base_leverage.R` | printed; `p3_base_leverage.png` | needs `rb_loo_gateG1.rds` |
+| Theorem T2, sigma_u shift (cor 0.987) | `verify_base_leverage.R` | printed | deterministic check, no LOO |
+| Theorem T2, base leverage vs residual base k-hat | `p3_base_leverage.R` | printed; `p3_base_leverage.png` | needs `rb_loo_gateG1.rds` |
 | Discussion, random-slope validations | `validate_mv_gaussian.R`, `validate_mv_glmm.R` | `validate_mv_*.rds` | brms |
 | Section E-M5 (linearisation boundary) | `bjlm_changepoint_rb.R` | printed; `bjlm_changepoint_rb.png` | PIT calibration, no LOO; outside the package's model class |
 

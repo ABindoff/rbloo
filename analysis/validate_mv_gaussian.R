@@ -51,6 +51,6 @@ print(round(D[order(D$k), c("k","e_rb","e_full","e_exact")], 4), row.names=FALSE
 dat2 <- dat; fit2 <- update(fit, formula. = y ~ x + (1|g), newdata=dat2, refresh=0)
 rb2 <- rb_loo(fit2)
 cat(sprintf("\n(1|g) gaussian: p_re=%d, fallback=%s, RB #(k>0.7)=%d (was PSIS %d)\n",
-            rb2$meta$p_re, is.null(rb2$meta$fallback),
+            rb2$meta$p_re, !is.null(rb2$meta$fallback),
             sum(rb2$diagnostics$pareto_k>0.7), sum(rb2$diagnostics$pareto_k_full>0.7)))
 saveRDS(D, "validate_mv_gaussian.rds"); save_session("validate_mv_gaussian")

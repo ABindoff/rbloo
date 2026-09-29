@@ -1,0 +1,82 @@
+
+=== rep 1/6 : J=60 N=100 singletons=30 ===
+Compiling Stan program...
+Start sampling
+  PSIS-LOO: #(k>0.7)=5  max k=0.78
+  MM: 5 optimisations (12s); #(k>0.7 after)=0  max k=0.70
+  reloo: 5 refits (35s)
+  rep n_hi  rmse_psis    rmse_mm    rmse_rb opt_mm opt_rb
+1   1    5 0.03712497 0.04026847 0.02585903      5      0
+
+=== rep 2/6 : J=60 N=102 singletons=30 ===
+Start sampling
+  PSIS-LOO: #(k>0.7)=26  max k=1.15
+  MM: 26 optimisations (20s); #(k>0.7 after)=0  max k=0.70
+  reloo: 26 refits (188s)
+  rep n_hi rmse_psis   rmse_mm     rmse_rb opt_mm opt_rb
+1   2   26 0.2109979 0.1959529 0.006702342     26      0
+
+=== rep 3/6 : J=60 N=103 singletons=29 ===
+Start sampling
+  PSIS-LOO: #(k>0.7)=8  max k=0.95
+  MM: 8 optimisations (14s); #(k>0.7 after)=0  max k=0.65
+  reloo: 8 refits (52s)
+  rep n_hi  rmse_psis    rmse_mm    rmse_rb opt_mm opt_rb
+1   3    8 0.07286399 0.05610325 0.02443873      8      0
+
+=== rep 4/6 : J=60 N=93 singletons=37 ===
+Start sampling
+  PSIS-LOO: #(k>0.7)=20  max k=0.97
+  MM: 20 optimisations (17s); #(k>0.7 after)=0  max k=0.69
+  reloo: 20 refits (133s)
+  rep n_hi  rmse_psis    rmse_mm    rmse_rb opt_mm opt_rb
+1   4   20 0.05945518 0.08004711 0.01254703     20      0
+
+=== rep 5/6 : J=60 N=95 singletons=35 ===
+Start sampling
+  PSIS-LOO: #(k>0.7)=1  max k=0.80
+  MM: 1 optimisations (5s); #(k>0.7 after)=0  max k=0.69
+  reloo: 1 refits (8s)
+  rep n_hi  rmse_psis    rmse_mm     rmse_rb opt_mm opt_rb
+1   5    1 0.02878989 0.02262756 0.009326478      1      0
+
+=== rep 6/6 : J=60 N=103 singletons=28 ===
+Start sampling
+  PSIS-LOO: #(k>0.7)=17  max k=1.14
+  MM: 17 optimisations (16s); #(k>0.7 after)=0  max k=0.70
+  reloo: 17 refits (116s)
+  rep n_hi rmse_psis   rmse_mm    rmse_rb opt_mm opt_rb
+1   6   17 0.1167731 0.1033178 0.01012607     17      0
+Warning messages:
+1: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
+Running the chains for more iterations may help. See
+https://mc-stan.org/misc/warnings.html#bulk-ess 
+2: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
+Running the chains for more iterations may help. See
+https://mc-stan.org/misc/warnings.html#bulk-ess 
+3: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
+Running the chains for more iterations may help. See
+https://mc-stan.org/misc/warnings.html#bulk-ess 
+4: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
+Running the chains for more iterations may help. See
+https://mc-stan.org/misc/warnings.html#bulk-ess 
+
+================ E-MM : moment-matching head-to-head ================
+reps with high-k folds: 6 ; total high-k folds: 77
+C1  (a-priori) Spearman=0.60+/-0.05  AUC=0.69+/-0.08
+cure fraction (k<0.7 after): RB=100%  MM=100%
+
+--- accuracy vs reloo-exact gold on high-k folds (elpd RMSE, pooled) ---
+  PSIS-LOO : 0.1400
+  MM       : 0.1320
+  RB-LOO   : 0.0136
+
+--- per-rep RMSE (mean +/- MCSE) ---
+  PSIS=0.0877+/-0.0277  MM=0.0831+/-0.0254  RB=0.0148+/-0.0034
+
+--- COST (per rep) ---
+  RB optimisations=0  |  MM optimisations=13 (14s)  |  reloo refits=13 (88s)
+null device 
+          1 
+
+Wrote figure: emm_moment_match.png

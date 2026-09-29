@@ -1,0 +1,30 @@
+PART A: few-groups sweep (base IS strained)
+  folds=1600   k_full>0.7: 529   k_base>0.7: 33   k_base>0.5: 129
+  --- H4: base leverage predicts residual base k-hat ---
+  Spearman(L_base, k_base) = 0.458        [thr >=0.50 FAIL]
+  AUC(k_base>0.7 ~ L_base) = 0.897  |  AUC(k_base>0.5 ~ L_base) = 0.860   [thr >=0.75 PASS]
+  *** Does L_base BEAT the pooling factor for RB-failure? AUC(k_base>0.7): L_base=0.897  h_struct=0.919  (1-pi_j)=0.657
+  --- Discriminant (POOLED many-groups[P1] + few-groups[P3]): two failure modes ---
+  pooled folds=4480
+             -> k_full   -> k_base
+  h_struct :  +0.87      +0.59   (fiber leverage -> conditional failure)
+  L_base   :  +0.63      +0.42   (base leverage  -> residual base failure)
+  *** CONDITIONAL on high fiber-leverage (folds RB is applied to, n=1792):
+        Spearman(L_base,k_base)=0.48  vs  Spearman(h_struct,k_base)=0.39   <- does base leverage add value here?
+
+PART B: eight schools (canonical few-groups LOO failure)
+  posterior: mu=6.6  tau=3.3
+  school  y   se   pi_j   k_full  k_base
+    1     28   15  0.95   +0.43   +0.27
+    2      8   10  0.90   +0.53   +0.29
+    3     -3   16  0.96   +0.56   +0.11
+    4      7   11  0.92   +0.39   +0.25
+    5     -1    9  0.88   +0.50   +0.20
+    6      1   11  0.92   +0.51   +0.17
+    7     18   10  0.90   +0.58   +0.39
+    8     12   18  0.97   +0.41   +0.25
+  full PSIS-LOO: max k=0.58 (#>0.7=0)  ->  RB-LOO: max k=0.39 (#>0.7=0)
+null device 
+          1 
+
+Wrote figure: p3_base_leverage.png

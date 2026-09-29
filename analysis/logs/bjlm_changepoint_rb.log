@@ -1,0 +1,17 @@
+bjlm change-point RB, S=800, 0.95 KS crit=0.0483
+
+Sweep A: identification strength (n_obs), rho=4
+  n_obs= 3: KS exact=0.0283  moment-match=0.0228  Fisher/pf=0.0461  in band
+  n_obs= 4: KS exact=0.0291  moment-match=0.0185  Fisher/pf=0.0358  in band
+  n_obs= 6: KS exact=0.0311  moment-match=0.0357  Fisher/pf=0.0234  in band
+  n_obs= 8: KS exact=0.0331  moment-match=0.0376  Fisher/pf=0.0286  in band
+  n_obs=12: KS exact=0.0210  moment-match=0.0217  Fisher/pf=0.0265  in band
+Sweep B: sharpness (rho), n_obs=8
+  rho= 1: KS exact=0.0334  moment-match=0.0349  Fisher/pf=0.0426  in band
+  rho= 3: KS exact=0.0386  moment-match=0.0343  Fisher/pf=0.0488  <- Fisher/pf OUT
+  rho= 8: KS exact=0.0238  moment-match=0.0201  Fisher/pf=0.0299  in band
+  rho=20: KS exact=0.0502  moment-match=0.0435  Fisher/pf=0.0601  <- Fisher/pf OUT
+null device 
+          1 
+
+Wrote figure: bjlm_changepoint_rb.png

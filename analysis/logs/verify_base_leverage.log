@@ -1,0 +1,11 @@
+PART A  identity: LHS=3.1642283043  RHS=3.1642283043  |diff|=4.44e-16  EXACT
+
+PART B  fit: mu=-0.193  sigma_u=0.914 (tau=-0.090)
+PART B  cor(predicted dtau, actual dtau) = 0.987   [INFLUENCE -> sigma_u LOO shift]
+PART B  cor(base influence, actual |dtau|) = 0.966
+PART B  STRUCTURAL fiber leverage: max|sum_j h_i - (1-pi_j)| = 1.11e-16  (identical to fibr)
+PART B  (influence fiber term is residual-weighted, so cor with 1-pi_j is only 0.25 -- expected)
+null device 
+          1 
+
+Wrote figure: base_leverage_verify.png
