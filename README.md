@@ -5,7 +5,7 @@ a-priori triage-and-cure for hierarchical cross-validation.
 
 For hierarchical models, PSIS-LOO fails on exactly the folds where a
 random-effect coordinate is data-driven and its group is small. The
-Gelman–Pardoe **pooling factor** (the [fibr](https://github.com/) package)
+Gelman–Pardoe **pooling factor** (the [fibr](https://github.com/ABindoff/fibr) package)
 already measures that, in closed form, *before* any importance weights are
 formed. `rbloo` uses it to triage folds, then **Rao-Blackwellises** the LOO —
 marginalising the random-effect block analytically (Gaussian) or by adaptive
