@@ -21,5 +21,14 @@
   `brms::reloo()` instead samples one draw of that effect from its prior
   whenever the refit has lost the observation's group, which is noisy for
   singleton groups and biased low for extreme responses.
+* `rb_loo()` validates `quad` up front, and `n_quad` accepts any integer
+  from 1 under `quad = "adaptive"` (at least 8 under `quad = "grid"`, as
+  before).
+* The `...` argument of `rb_loo()` is now documented, clearing an
+  `R CMD check` warning present in 0.1.0.
 * Results for non-Gaussian models change. Gaussian models are unaffected
   (their integral is exact and closed-form).
+
+# rbloo 0.1.0
+
+* First CRAN release.

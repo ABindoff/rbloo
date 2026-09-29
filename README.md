@@ -8,21 +8,24 @@ random-effect coordinate is data-driven and its group is small. The
 Gelman–Pardoe **pooling factor** (the [fibr](https://github.com/) package)
 already measures that, in closed form, *before* any importance weights are
 formed. `rbloo` uses it to triage folds, then **Rao-Blackwellises** the LOO —
-marginalising the random-effect block analytically (Gaussian) or by cheap 1-D
-quadrature (Bernoulli / binomial / Poisson) — so the fiber-driven failures
-disappear at **zero refit cost**, matching exact refits.
+marginalising the random-effect block analytically (Gaussian) or by adaptive
+Gauss–Hermite quadrature (Bernoulli / binomial / Poisson) — so the fiber-driven
+failures disappear at **zero refit cost**, matching exact refits.
 
 ## Install
 
 ```r
+install.packages("rbloo")                    # CRAN release
+# development version, including the changes listed in NEWS.md:
 # install.packages("remotes")
 remotes::install_github("ABindoff/rbloo")
-# or from a local clone of this repo:
-# devtools::install(".")
 ```
 
-The paper and the scripts that reproduce every figure live in [`analysis/`](analysis/)
-(the manuscript is in `analysis/paper/`).
+The paper and the scripts that reproduce every number in it live in
+[`analysis/`](analysis/) (the manuscript is in `analysis/paper/`).
+`analysis/run_all.sh` regenerates everything, `analysis/REPRODUCE.md` maps each
+result to its script and output, and `analysis/renv.lock` records the package
+versions used.
 
 ## Use
 
@@ -42,10 +45,19 @@ rb
 ```
 
 If any folds remain flagged after RB, `rb_loo(fit, reloo = TRUE)` refits them
-exactly — one refit per flagged fold, via `brms::reloo()` for brms fits or
-`update()` for smoothbp fits — and substitutes the exact elpd into `elpd_rb`.
-Usually that is a handful of refits instead of the dozens PSIS-LOO alone would
-flag.
+exactly, one `update()` refit per flagged fold, and substitutes the exact elpd
+into `elpd_rb`. On each refit draw the held-out observation's random effect is
+integrated (closed form, or adaptive quadrature) rather than sampled from its
+prior as `brms::reloo()` does when the refit has lost the observation's group,
+which is noisy for singleton groups. Usually that is a handful of refits instead
+of the dozens PSIS-LOO alone would flag.
+
+For non-Gaussian families, `quad = "adaptive"` (the default) integrates the
+random effects by adaptive Gauss–Hermite quadrature centred at each draw's
+conditional mode; `n_quad` sets the nodes per dimension (default 15, 9 or 7 for
+one, two or three random effects; `n_quad = 1` is the Laplace approximation).
+`quad = "grid"` restores the fixed prior-scaled grid of rbloo 0.1.0, for
+reproducing earlier results.
 
 Compare models on their RB elpd with `loo_compare(rb1, rb2)` — the familiar
 `loo` output, computed on the marginal predictive, with guardrails: it refuses
@@ -67,9 +79,12 @@ The returned object carries, per observation:
 ## What it targets
 
 RB-LOO targets the **integrated** (marginal-over-RE) predictive; compare only to
-refits / `reloo` using the same target (Merkle, Furr & Rabe-Hesketh 2019). RB is
-**exact** for Gaussian / Pólya-Gamma-Gaussian RE blocks and **approximate**
-(1-D quadrature) for the other GLMM families.
+exact refits that use the same target (Merkle, Furr & Rabe-Hesketh 2019). Given a
+posterior draw, the integral is **exact** in closed form for Gaussian RE blocks
+and computed by adaptive quadrature, accurate to 1e-3 nats per fold at any group
+size, for the other families. The remaining approximation is the importance
+sampling over the base parameters, which `diagnostics$pareto_k` and `refit_flag`
+monitor.
 
 ## Supported models
 
@@ -82,11 +97,11 @@ structure it handles depends on the family:
   is exactly Gaussian, so RB-LOO is the closed-form `p × p` matrix downdate and
   is **exact** (validated fold-by-fold against brute-force refits).
 - **`bernoulli` / `binomial` / `poisson`: random effects of dimension `p ≤ 3`** —
-  intercept and/or slopes, correlated or not. A single intercept uses fast 1-D
-  quadrature; higher-dimensional or non-intercept REs use a `p`-dimensional
-  tensor-grid quadrature over the true conditional. Both are numerically exact to
-  grid resolution (validated against brute-force refits: RB-LOO RMSE ≈ 0.03 nats
-  vs the exact refit, against ≈ 0.5 for PSIS-LOO).
+  intercept and/or slopes, correlated or not. A single intercept uses 1-D
+  adaptive quadrature; higher-dimensional or non-intercept REs use a
+  `p`-dimensional tensor-product rule over the true conditional (validated
+  against brute-force refits on a Poisson random intercept-plus-slope model:
+  RB-LOO RMSE 0.017 nats against the exact refit, against 0.52 for PSIS-LOO).
 
 Anything outside this scope is **not** Rao-Blackwellised — `rb_loo()` never
 returns a wrong RB number. Instead it emits a **loud warning** naming the reason
@@ -98,8 +113,8 @@ only the PSIS/full fields are populated, and `print()` leads with a
 The out-of-scope cases that trigger this are:
 
 - multiple / crossed / nested grouping factors (`(1|g1)+(1|g2)`, `(1|g1/g2)`);
-- random effects of dimension `p > 3` on a non-Gaussian family (the tensor grid
-  would be too large);
+- random effects of dimension `p > 3` on a non-Gaussian family (the
+  tensor-product rule would be too large);
 - unsupported families (e.g. `negbinomial`, `Gamma`, `student`, ordinal,
   zero-inflated / hurdle);
 - distributional / heteroscedastic models (where `sigma` or another parameter is
@@ -159,3 +174,7 @@ A fit with no random intercept falls back too — there is nothing to marginalis
 - Vehtari, Gelman & Gabry (2017), *Stat. Comput.* — PSIS-LOO and k̂.
 - Paananen, Piironen, Bürkner & Vehtari (2021) — moment matching (the comparator).
 - Merkle, Furr & Rabe-Hesketh (2019), *Psychometrika* — conditional vs marginal LOO.
+- Naylor & Smith (1982), *JRSS C* — adaptive Gauss–Hermite quadrature.
+- Riha, Jedhoff, Bürkner & Vehtari (2026), arXiv:2609.05713 — marginalisation
+  strategies for leave-one-group-out CV, and why the exact-refit gold integrates
+  the held-out effect rather than sampling it.
