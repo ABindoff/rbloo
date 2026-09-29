@@ -12,8 +12,8 @@ PSIS-LOO: #(k>0.7)=99 / 236  max k=1.35
 C1  Spearman(structural leverage, k_full)=0.59   AUC(k>0.7)=0.80
 C2  cure: PSIS #(k>0.7)=99 -> RB #(k>0.7)=0  (mean k 0.68 -> -0.00; max 1.35 -> 0.35)
     MM #(k>0.7 after)=37
-Acc vs reloo-exact on 99 high-k folds (elpd RMSE): PSIS=0.632  MM=0.652  RB=0.006
-Cost: RB refits/opts=0 | MM opts=99 (142s) | reloo refits=99 (2176s)
+Acc vs exact refit on 99 high-k folds (elpd RMSE): PSIS=0.632  MM=0.652  RB=0.006
+Cost: RB refits/opts=0 | MM opts=99 (136s) | exact refits=99 (2069s)
 null device 
           1 
 

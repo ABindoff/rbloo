@@ -55,7 +55,7 @@ C1  Spearman(leverage,k_full) = 0.625 +/- 0.027   |  AUC(k>0.7) = 0.756 +/- 0.03
     pooled over 2036 folds: Spearman=0.613  AUC=0.831
 C2  cured fraction = 100.0% +/- 0.0%   (mean k_full 0.50 -> k_rb 0.01)
     pooled: 329 folds with k_full>0.7 ; 0 still >0.7 after RB
-H5  accuracy vs reloo-gold (10 reloo reps, 124 high-k folds): RB RMSE=0.012  PSIS RMSE=0.086
+H5  accuracy vs exact-refit gold (10 refit reps, 124 high-k folds): RB RMSE=0.012  PSIS RMSE=0.086
 null device 
           1 
 

@@ -69,6 +69,10 @@
 %    Riha, Jedhoff et al. (2026); reword "reloo" as "exact refit" where it
 %    means the gold; give the brms priors for the logistic study (its failure
 %    count rose 191 -> 329 on moving from rstanarm to brms defaults).
+% STATUS (2026-09-29): text pass done. Riha et al. cited in related work
+%    (what their comparison changed here) and for the brute + MC gold; the
+%    gold is described as the exact refit; the quadrature is described as
+%    adaptive Gauss-Hermite; the logistic priors are stated.
 % =====================================================================
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,amssymb,amsthm}
@@ -119,8 +123,8 @@ AUC $0.83$. The cure for a flagged fold is integrated importance sampling
 the standing recommendation of the \texttt{loo} documentation and available in closed
 or quadrature form in the latent Gaussian literature \citep{vehtari2016glvm,
 merkle2019bayesian, burkner2021efficient}. We contribute its observation-level
-specialisation for random-intercept GLMMs, an analytic Gaussian downdate and a 1-D
-quadrature for Bernoulli, binomial and Poisson responses, packaged as a drop-in
+specialisation for random-intercept GLMMs, an analytic Gaussian downdate and adaptive
+Gauss--Hermite quadrature for Bernoulli, binomial and Poisson responses, packaged as a drop-in
 \texttt{rb\_loo(fit)} for the Stan/\texttt{brms}/\texttt{loo} ecosystem. Against exact
 refits, this marginalised estimator (RB-LOO) is between $5\times$ (per replicate)
 and $10\times$ (pooled) more accurate than moment matching on singleton-heavy logistic
@@ -192,11 +196,12 @@ with quadrature of \citet{vehtari2016glvm}, the closed forms of
 documentation for hierarchical PSIS failures. Marginalising the deleted coordinate,
 rather than reweighting it, removes the heavy-tailed weight. We contribute the
 closed-form observation-level specialisation for random-intercept GLMMs (an analytic
-Gaussian rank-1 downdate; a 1-D quadrature for Bernoulli, binomial and Poisson),
+Gaussian rank-1 downdate; adaptive Gauss--Hermite quadrature for Bernoulli, binomial
+and Poisson),
 packaged as a drop-in \texttt{rb\_loo(fit)}, and the head-to-head that the C1 flag
 makes possible: on the folds that matter the marginalised estimator matches exact
-refits at zero optimisation cost, is $3\times$ more accurate than moment matching
-\citep{paananen2021implicitly} on singleton-heavy logistic GLMMs, and corrects
+refits at zero optimisation cost, is $5$ to $10\times$ more accurate than moment
+matching \citep{paananen2021implicitly} on singleton-heavy logistic GLMMs, and corrects
 failures that moment matching leaves in place on a real count dataset. We call the
 estimator RB-LOO (Rao--Blackwellised LOO): integrated IS is Rao--Blackwellisation of
 the LOO estimator (Section~\ref{sec:theory}), so the name describes a standard
@@ -290,7 +295,17 @@ recommends integrating out group-specific parameters, ``analytically or by
 quadrature,'' precisely to avoid PSIS failure in hierarchical models. INLA computes
 the same marginal LOO predictive deterministically as its cross-validatory CPO
 \citep{rue2009inla, held2010posterior}, and leave-group-out CV
-\citep{liu2022leave} targets a related group-level predictive. RB-LOO is a
+\citep{liu2022leave} targets a related group-level predictive.
+\citet{riha2026approximating} compare marginalisation strategies for leave-one-group-out
+CV (Laplace, adaptive Gauss--Hermite quadrature and bridge sampling, each combined with
+PSIS or moment matching) and likewise find that marginalising the group-specific
+parameters is what makes importance sampling reliable; for singleton groups their
+estimand and ours coincide. Two choices here follow their comparison: RB-LOO
+integrates by adaptive Gauss--Hermite quadrature rather than a Laplace approximation,
+which they find biased for Bernoulli responses, and our exact-refit gold integrates
+the held-out random effect on each refit draw rather than sampling it from the prior,
+since naive Monte Carlo over the prior degrades when the likelihood is concentrated
+relative to it, as they show. RB-LOO is a
 closed-form, triage-equipped instance of this integrated-IS family, operating
 post-hoc on existing MCMC draws within the \texttt{loo} ecosystem; throughout we
 compare only to refits that target the same (marginal) estimand, so the comparison
@@ -433,8 +448,8 @@ Conditional on the base draw, the RB-LOO integrand is: \emph{analytically exact}
 for a Gaussian random-effect block (the rank-1 downdate of
 Section~\ref{sec:method}); \emph{numerically exact} for a scalar Bernoulli,
 binomial or Poisson random-intercept block, where the one-dimensional integral over
-$\alpha_j$ is evaluated by deterministic quadrature to grid resolution (independent
-of any auxiliary-variable representation); and \emph{approximate} for a non-linear
+$\alpha_j$ is evaluated by adaptive Gauss--Hermite quadrature to within $10^{-3}$
+nats per fold (independent of any auxiliary-variable representation); and \emph{approximate} for a non-linear
 block (a smooth change-point, a GP length-scale), with error controlled by the
 non-Gaussianity of the conditional and degrading predictably
 (Section~\ref{sec:boundary}). The remaining Monte Carlo error, in every case, is
@@ -487,16 +502,22 @@ downdated mean $\hat\alpha_{-i} = P_{-i}^{-1}\sum_{o\in j\setminus i}(y_o-\eta_o
 \[
 L^{(s)}_{\RB,i} = \log \N\!\big(y_i \,\big|\, \eta_i + \hat\alpha_{-i},\; s^2 + P_{-i}^{-1}\big).
 \]
-For \textbf{Bernoulli, binomial and Poisson} blocks the 1-D integral over
-$\alpha_j\sim\N(0,\sigma_u^2)$ is evaluated by a self-normalised quadrature on a
-grid rescaled per draw by $\sigma_u^{(s)}$ (the shipped package uses $64$ nodes over
-$\pm 6\sigma_u$ by default, widened for singleton observation-level effects with
-extreme responses), at negligible cost and exact to grid resolution. Because
+For \textbf{Bernoulli, binomial and Poisson} blocks the integral over
+$\alpha_j\sim\N(0,\sigma_u^2)$ has no closed form. Writing $Z_A$ for the marginal
+likelihood of a set $A$ of group-$j$ observations given the base draw,
+$L^{(s)}_{\RB,i} = \log Z_j - \log Z_{j\setminus i}$, and each $Z$ is evaluated by
+adaptive Gauss--Hermite quadrature \citep{naylor1982applications}: a Gauss--Hermite rule
+centred at the mode of its own integrand and scaled by the curvature there ($15$ nodes
+by default; $9$ and $7$ per dimension for two and three random effects). Against
+high-precision numerical integration this is accurate to $10^{-3}$ nats per fold at
+any group size, whereas a fixed grid laid out in prior standard deviations
+under-resolves groups whose data dominate the prior. To keep the cost linear in group
+size, a fold reuses the whole-group rule unless its leverage exceeds $0.05$; the
+leverages in a group sum to at most $p$, so few folds need a rule of their own. Because
 $\alpha_j$ is integrated out rather than importance-reweighted, the fiber-driven
 heavy tail is gone and the residual importance sampling is over the well-behaved
-base. The real-data results (Section~\ref{sec:ereal}) call the shipped
-\texttt{rb\_loo(fit)}; the simulation studies use a reference implementation of the
-same estimator, which agrees with it up to the quadrature grid.
+base. Every result in Section~\ref{sec:experiments}, simulated and real, is computed
+by the shipped \texttt{rb\_loo} engine.
 
 \paragraph{Refit flag (C3).} Folds whose residual base-$\khat$ still exceeds $0.7$
 after Rao--Blackwellisation are sent to an exact refit. For the single
@@ -524,14 +545,23 @@ produce PSIS failures. Software versions: \texttt{R} 4.6.1, \texttt{loo} 2.10.1,
 \texttt{brms} 2.23.0 with \texttt{rstan} 2.32.7, \texttt{rbloo} 0.2.0; the
 Gaussian case uses a hand-written conjugate Gibbs sampler.
 
+\paragraph{The exact refit.} The gold standard throughout refits the model without
+observation $i$ and integrates the held-out random effect on every refit draw, in
+closed form for Gaussian responses and by the same adaptive quadrature otherwise.
+Where the refit has lost the observation's group, \texttt{brms::reloo} instead
+samples the held-out effect from its prior, one draw per posterior draw (the
+``brute\,+\,MC'' estimator of \citet{riha2026approximating}); on extreme-count singleton folds that estimate has a
+run-to-run standard deviation of about $0.1$ nats, comparable to the errors being
+measured, where the integrated version agrees with a high-precision reference to
+$0.002$ nats.
+
 \paragraph{What ``matches exact refit'' does and does not show.} On a singleton
 fold RB-LOO and the exact refit compute the same marginal integral over the dropped
-level (RB-LOO on importance-weighted full-data draws, the refit on the refit's own
-draws; both integrate the level by quadrature rather than sampling it, as
-\texttt{brms::reloo} would), so agreement there confirms that RB-LOO computes the
+level (RB-LOO on importance-weighted full-data draws, the refit on its own draws),
+so agreement there confirms that RB-LOO computes the
 intended quantity accurately but cannot by itself falsify it. The
 informative comparison on those folds is against PSIS-LOO and moment matching, which
-target the same quantity and get it wrong. The independent test, where \texttt{reloo}
+target the same quantity and get it wrong. The independent test, where the exact refit
 can falsify RB-LOO because RB-LOO's own base importance sampling is an approximation,
 is the few-groups experiment of Section~\ref{sec:basestress}, where RB-LOO diverges
 from the exact refit on the folds its diagnostic flags. The singleton experiments
@@ -546,8 +576,8 @@ $2880$ folds, $128$ PSIS failures; conjugate Gibbs, with a brute-force refit gol
 standard on a leverage-stratified subset) is the design-time case, where the
 per-observation Fisher information is constant and structural leverage reduces to
 group size. The logistic GLMM ($25$ replicates, $50$ groups of heterogeneous size;
-$2036$ folds, $329$ failures; \texttt{brms} fits with default priors, exact-refit
-gold) is the post-fit case,
+$2036$ folds, $329$ failures; \texttt{brms} fits with its default Student-$t(3,0,2.5)$
+priors on the intercept and on $\sigma_u$, exact-refit gold) is the post-fit case,
 where the leverage's group-size content still contributes because group sizes vary.
 Structural leverage separates the $\khat_i>0.7$ folds a priori (AUC $0.96$ and
 $0.83$), and RB-LOO cures every failure at zero refit cost, with elpd RMSE against
@@ -667,7 +697,8 @@ Their elpd difference is
 \begin{itemize}
 \item PSIS-LOO (naive default): $\Delta\elpd = +39.2\pm8.0$ ($z=4.9$), $M_1$
 decisively preferred;
-\item \texttt{reloo} at the recommended $\khat>0.7$ threshold:
+\item \texttt{reloo} at the recommended $\khat>0.7$ threshold (an exact refit of the
+$\khat>0.7$ folds, PSIS-LOO elsewhere):
 $\Delta\elpd = +11.0\pm3.2$ ($z=3.4$), $M_1$ still significantly preferred;
 \item RB-LOO (zero refits): $\Delta\elpd = +3.1\pm3.0$ ($z=1.0$), the two models
 indistinguishable.
@@ -728,7 +759,7 @@ so at AUC $0.87$.
 gives elpd RMSE $0.046$ against exact, refitting only $3\%$ of folds, against
 $0.083$ for RB-LOO alone and $0.374$ for PSIS-LOO.
 \end{itemize}
-Here \texttt{reloo} does reveal RB-LOO error, where the flag predicts, and the
+Here the exact refit does reveal RB-LOO error, where the flag predicts, and the
 two-level triage delivers refit-quality LOO at a few percent of the refit cost
 (Figure~\ref{fig:basestress}).
 
@@ -786,7 +817,7 @@ which plateaus above it.}\label{fig:sscaling}
 % =====================================================================
 
 The experiments here use a single random-intercept grouping factor: Gaussian LMMs
-(analytic) and Bernoulli, binomial and Poisson GLMMs (1-D quadrature). Its estimand
+(analytic) and Bernoulli, binomial and Poisson GLMMs (adaptive quadrature). Its estimand
 is the integrated (marginal-over-RE) predictive, against which we compare throughout
 \citep{merkle2019bayesian}. Random slopes and correlated within-group effects extend
 the estimator \emph{exactly}, not merely approximately. In the Gaussian case the
@@ -843,8 +874,8 @@ we report per-replicate statistics with MCSE as primary (e.g. E-MM per-replicate
 $5.6\times$ vs the pooled $9.7\times$) and flag pooled AUCs as optimistic about
 effective sample size.
 \item RB-LOO targets the integrated predictive; every accuracy comparison uses a
-refit / \texttt{reloo} with the same target. The integrand is analytic (Gaussian),
-numerically exact (scalar GLMM quadrature), or approximate (non-linear blocks),
+exact refit with the same target. The integrand is analytic (Gaussian),
+numerically exact (adaptive quadrature, GLMMs), or approximate (non-linear blocks),
 mapped in Section~\ref{sec:boundary}.
 \item The moment-matching comparator used the recommended robust split
 transformation at default settings; we did not sweep its tuning, and we did not run
@@ -954,6 +985,13 @@ Merkle, E. C., Furr, D., and Rabe-Hesketh, S. (2019).
 marginal likelihoods.
 \newblock \emph{Psychometrika}, 84(3):802--829. doi:10.1007/s11336-019-09679-0.
 
+\bibitem[Naylor and Smith(1982)]{naylor1982applications}
+Naylor, J. C. and Smith, A. F. M. (1982).
+\newblock Applications of a method for the efficient computation of posterior
+distributions.
+\newblock \emph{Journal of the Royal Statistical Society C}, 31(3):214--225.
+doi:10.2307/2347995.
+
 \bibitem[Paananen et al.(2021)]{paananen2021implicitly}
 Paananen, T., Piironen, J., Bürkner, P.-C., and Vehtari, A. (2021).
 \newblock Implicitly adaptive importance sampling.
@@ -965,6 +1003,11 @@ Peruggia, M. (1997).
 Bayesian linear model.
 \newblock \emph{Journal of the American Statistical Association}, 92(437):199--207.
 doi:10.1080/01621459.1997.10473617.
+
+\bibitem[Riha et al.(2026)]{riha2026approximating}
+Riha, A. E., Jedhoff, S., Bürkner, P.-C., and Vehtari, A. (2026).
+\newblock Approximating Bayesian leave-one-group-out cross-validation.
+\newblock arXiv:2609.05713.
 
 \bibitem[Rue et al.(2009)]{rue2009inla}
 Rue, H., Martino, S., and Chopin, N. (2009).

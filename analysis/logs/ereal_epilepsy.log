@@ -11,8 +11,8 @@ PSIS-LOO: #(k>0.7)=4 / 236  max k=1.63
 ================ E-real : epilepsy (Poisson patient-RE GLMM) ================
 C1  Spearman(structural leverage, k_full)=0.28   AUC(k>0.7)=0.84
 C2  cure: PSIS #(k>0.7)=4 -> RB #(k>0.7)=0   (mean k 0.32 -> -0.05)
-Acc vs reloo-exact on 4 high-k folds (elpd RMSE): PSIS=1.194  MM=0.169  RB=0.017
-Cost: RB refits/opts=0 | MM opts=4 (15s) | reloo refits=4 (57s)
+Acc vs exact refit on 4 high-k folds (elpd RMSE): PSIS=1.194  MM=0.169  RB=0.017
+Cost: RB refits/opts=0 | MM opts=4 (15s) | exact refits=4 (51s)
 null device 
           1 
 

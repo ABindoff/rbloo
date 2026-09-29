@@ -51,7 +51,7 @@ cat(sprintf("C1  Spearman(leverage,k_full) = %.3f +/- %.3f   |  AUC(k>0.7) = %.3
 cat(sprintf("    pooled over %d folds: Spearman=%.3f  AUC=%.3f\n", nrow(PF), sp(PF$h_struct,PF$k_full), auc(PF$h_struct,as.numeric(PF$k_full>0.7))))
 cat(sprintf("C2  cured fraction = %.1f%% +/- %.1f%%   (mean k_full %.2f -> k_rb %.2f)\n", 100*cu[1],100*cu[2], mean(mkf), mean(mkr)))
 cat(sprintf("    pooled: %d folds with k_full>0.7 ; %d still >0.7 after RB\n", sum(PF$k_full>0.7), sum(PF$k_rb>0.7)))
-cat(sprintf("H5  accuracy vs reloo-gold (%d reloo reps, %d high-k folds): RB RMSE=%.3f  PSIS RMSE=%.3f\n",
+cat(sprintf("H5  accuracy vs exact-refit gold (%d refit reps, %d high-k folds): RB RMSE=%.3f  PSIS RMSE=%.3f\n",
             RELOO_REPS, nrow(AC), rmse(AC$e_rb,AC$e_gold), rmse(AC$e_full,AC$e_gold)))
 saveRDS(list(c1_rho=c1_rho,c1_auc=c1_auc,cured=cured,mkf=mkf,mkr=mkr,PF=PF,AC=AC),"replicate_glmm.rds")
 save_session("replicate_glmm")
@@ -61,6 +61,6 @@ par(mfrow=c(1,3),mar=c(4.2,4.3,3,1))
 plot(PF$h_struct,PF$k_full,pch=19,col=adjustcolor("#333333",0.2),cex=0.5,xlab="structural leverage (a-priori)",ylab="PSIS-LOO k-hat",
      main=sprintf("C1 (pooled %d folds)\nAUC=%.2f",nrow(PF),auc(PF$h_struct,as.numeric(PF$k_full>0.7))));abline(h=0.7,lty=3,col="red")
 plot(PF$k_full,PF$k_rb,pch=19,col=adjustcolor("#2ca02c",0.2),cex=0.5,xlab="k-hat full",ylab="k-hat RB",main="C2: RB cures (pooled)");abline(0,1,lty=2,col="grey60");abline(h=0.7,v=0.7,lty=3,col="grey70")
-plot(AC$e_gold,AC$e_rb,pch=19,col="#1f77b4",cex=0.7,xlab="reloo exact elpd",ylab="LOO elpd",main=sprintf("H5 accuracy\nRB RMSE=%.3f PSIS=%.3f",rmse(AC$e_rb,AC$e_gold),rmse(AC$e_full,AC$e_gold)))
+plot(AC$e_gold,AC$e_rb,pch=19,col="#1f77b4",cex=0.7,xlab="exact refit elpd (gold)",ylab="LOO elpd",main=sprintf("H5 accuracy\nRB RMSE=%.3f PSIS=%.3f",rmse(AC$e_rb,AC$e_gold),rmse(AC$e_full,AC$e_gold)))
 points(AC$e_gold,AC$e_full,pch=1,col="#d62728",cex=0.7);abline(0,1,lty=2,col="grey60");legend("topleft",bty="n",cex=0.85,pch=c(19,1),col=c("#1f77b4","#d62728"),legend=c("RB-LOO","PSIS-LOO"))
 dev.off();cat("\nWrote figure: replicate_glmm.png\n")

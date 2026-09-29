@@ -58,7 +58,7 @@ for(r in 1:REPS){
   t_rl <- Sys.time()
   e_gold <- rep(NA_real_, length(k_full)); e_gold[hi] <- gold_brms(fit, hi, seed=1000*r)
   rl_secs <- as.numeric(Sys.time()-t_rl, units="secs")
-  cat(sprintf("  reloo: %d refits (%.0fs)\n", n_hi, rl_secs))
+  cat(sprintf("  exact refits: %d (%.0fs)\n", n_hi, rl_secs))
 
   ## per-fold accuracy on the high-k folds
   fold_store[[r]] <- data.frame(rep=r, obs=hi,
@@ -84,7 +84,7 @@ cat(sprintf("C1  (a-priori) Spearman=%.2f+/-%.2f  AUC=%.2f+/-%.2f\n",
             mc(RES$C1_rho)[1],mc(RES$C1_rho)[2],mc(RES$C1_auc)[1],mc(RES$C1_auc)[2]))
 cat(sprintf("cure fraction (k<0.7 after): RB=%.0f%%  MM=%.0f%%\n",
             100*mc(RES$cure_rb)[1], 100*mc(RES$cure_mm)[1]))
-cat("\n--- accuracy vs reloo-exact gold on high-k folds (elpd RMSE, pooled) ---\n")
+cat("\n--- accuracy vs exact-refit gold on high-k folds (elpd RMSE, pooled) ---\n")
 cat(sprintf("  PSIS-LOO : %.4f\n", rmse(FOLD$e_full, FOLD$e_gold)))
 cat(sprintf("  MM       : %.4f\n", rmse(FOLD$e_mm[is.finite(FOLD$e_mm)], FOLD$e_gold[is.finite(FOLD$e_mm)])))
 cat(sprintf("  RB-LOO   : %.4f\n", rmse(FOLD$e_rb, FOLD$e_gold)))
@@ -93,7 +93,7 @@ cat(sprintf("  PSIS=%.4f+/-%.4f  MM=%.4f+/-%.4f  RB=%.4f+/-%.4f\n",
             mc(RES$rmse_psis)[1],mc(RES$rmse_psis)[2],mc(RES$rmse_mm)[1],mc(RES$rmse_mm)[2],
             mc(RES$rmse_rb)[1],mc(RES$rmse_rb)[2]))
 cat("\n--- COST (per rep) ---\n")
-cat(sprintf("  RB optimisations=0  |  MM optimisations=%.0f (%.0fs)  |  reloo refits=%.0f (%.0fs)\n",
+cat(sprintf("  RB optimisations=0  |  MM optimisations=%.0f (%.0fs)  |  exact refits=%.0f (%.0fs)\n",
             mc(RES$opt_mm)[1], mc(RES$mm_secs)[1], mc(RES$refit_reloo)[1], mc(RES$reloo_secs)[1]))
 
 saveRDS(list(RES=RES, FOLD=FOLD), "emm_moment_match.rds"); save_session("emm_moment_match")
@@ -103,7 +103,7 @@ png("emm_moment_match.png", width=1600, height=540, res=135)
 par(mfrow=c(1,3), mar=c(4.3,4.4,3.2,1))
 yl<-range(c(FOLD$e_gold, FOLD$e_full, FOLD$e_rb, FOLD$e_mm), na.rm=TRUE)
 plot(FOLD$e_gold, FOLD$e_rb, pch=19, col="#1f77b4", xlim=yl, ylim=yl, cex=0.8,
-     xlab="reloo-exact elpd (gold)", ylab="LOO elpd", main="Accuracy on high-k folds")
+     xlab="exact refit elpd (gold)", ylab="LOO elpd", main="Accuracy on high-k folds")
 points(FOLD$e_gold, FOLD$e_mm, pch=17, col="#ff7f0e", cex=0.8)
 points(FOLD$e_gold, FOLD$e_full, pch=1, col="#d62728", cex=0.8)
 abline(0,1,lty=2,col="grey55")
@@ -115,7 +115,7 @@ bp<-barplot(c(PSIS=rm_ps,MM=rm_mm,RB=rm_rb), col=c("#d62728","#ff7f0e","#1f77b4"
         ylab="elpd RMSE vs exact refit", main="Accuracy (lower better)")
 text(bp, c(rm_ps,rm_mm,rm_rb), sprintf("%.3f",c(rm_ps,rm_mm,rm_rb)), pos=3, xpd=NA, cex=0.9)
 # cost
-opt<-c(PSIS=0, MM=mean(RES$opt_mm,na.rm=TRUE), RB=0, reloo=mean(RES$refit_reloo))
+opt<-c(PSIS=0, MM=mean(RES$opt_mm,na.rm=TRUE), RB=0, "exact refit"=mean(RES$refit_reloo))
 bp2<-barplot(opt, col=c("#d62728","#ff7f0e","#1f77b4","grey40"),
         ylab="per-fold optimisations / refits", main="Cost (per replicate)")
 text(bp2, opt, sprintf("%.0f",opt), pos=3, xpd=NA, cex=0.9)

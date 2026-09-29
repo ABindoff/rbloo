@@ -55,9 +55,9 @@ cat(sprintf("C1  Spearman(structural leverage, k_full)=%.2f   AUC(k>0.7)=%.2f\n"
 cat(sprintf("C2  cure: PSIS #(k>0.7)=%d -> RB #(k>0.7)=%d  (mean k %.2f -> %.2f; max %.2f -> %.2f)\n",
             sum(k_full>0.7), sum(k_base>0.7), mean(k_full), mean(k_base), max(k_full), max(k_base)))
 cat(sprintf("    MM #(k>0.7 after)=%d\n", sum(k_mm>0.7, na.rm=TRUE)))
-cat(sprintf("Acc vs reloo-exact on %d high-k folds (elpd RMSE): PSIS=%.3f  MM=%.3f  RB=%.3f\n",
+cat(sprintf("Acc vs exact refit on %d high-k folds (elpd RMSE): PSIS=%.3f  MM=%.3f  RB=%.3f\n",
             length(hi), rmse(e_full[hi],e_gold[hi]), rmse(e_mm[hi],e_gold[hi]), rmse(e_rb[hi],e_gold[hi])))
-cat(sprintf("Cost: RB refits/opts=0 | MM opts=%d (%.0fs) | reloo refits=%d (%.0fs)\n",
+cat(sprintf("Cost: RB refits/opts=0 | MM opts=%d (%.0fs) | exact refits=%d (%.0fs)\n",
             length(hi), mm_secs, length(hi), reloo_secs))
 
 saveRDS(list(k_full=k_full,k_base=k_base,k_mm=k_mm,e_full=e_full,e_rb=e_rb,e_mm=e_mm,
@@ -79,7 +79,7 @@ plot(k_full, k_base, pch=19, col="#2ca02c",
 abline(0,1,lty=2,col="grey60"); abline(h=0.7,v=0.7,lty=3,col="grey70")
 yl<-range(c(e_gold[hi],e_rb[hi],e_full[hi],e_mm[hi]),na.rm=TRUE)
 plot(e_gold[hi], e_rb[hi], pch=19, col="#1f77b4", xlim=yl, ylim=yl,
-     xlab="reloo exact elpd (gold)", ylab="LOO elpd",
+     xlab="exact refit elpd (gold)", ylab="LOO elpd",
      main=sprintf("accuracy (%d high-k folds)",length(hi)))
 points(e_gold[hi], e_mm[hi], pch=17, col="#ff7f0e")
 points(e_gold[hi], e_full[hi], pch=1, col="#d62728"); abline(0,1,lty=2,col="grey60")
