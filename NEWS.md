@@ -14,5 +14,12 @@
   kept for reproducing earlier results. `n_quad` now defaults to `NULL`
   (15, 9 or 7 nodes per dimension for 1, 2 or 3 random effects), and
   `n_quad = 1` gives the Laplace approximation.
+* `rb_loo(fit, reloo = TRUE)` on brms fits no longer calls `brms::reloo()`.
+  Each flagged fold is refit with `update()`, and the held-out
+  observation's random effect is integrated on every refit draw (closed
+  form for Gaussian responses, adaptive quadrature otherwise).
+  `brms::reloo()` instead samples one draw of that effect from its prior
+  whenever the refit has lost the observation's group, which is noisy for
+  singleton groups and biased low for extreme responses.
 * Results for non-Gaussian models change. Gaussian models are unaffected
   (their integral is exact and closed-form).

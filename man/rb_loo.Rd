@@ -35,7 +35,11 @@ Pareto-k > \code{base_cut}) are refit exactly, one refit per flagged
 fold, with the exact leave-one-out elpd substituted into \code{elpd_rb},
 the fold's Pareto-k set to 0 (exact, no importance sampling) and its
 refit flag cleared. The refit observation indices are recorded in
-\code{meta$reloo_obs}. brms fits delegate to \code{brms::reloo()};
+\code{meta$reloo_obs}. brms fits are refit with \code{update()}, and
+the held-out observation's random effect is integrated exactly on each
+refit draw (closed form, or adaptive quadrature), where
+\code{brms::reloo()} would sample it from its prior whenever the
+refit has lost the observation's group;
 smoothbp fits refit via \code{update.smoothbp_fit()} (needs a smoothbp
 version providing it; spike-and-slab fits are not supported). Each fold
 costs a full refit, so run \code{rb_loo(fit)} first if you want to see

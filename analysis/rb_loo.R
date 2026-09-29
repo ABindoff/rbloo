@@ -23,9 +23,7 @@ for(r in 1:REPS){
   # gold-standard refit on a leverage-stratified subset (for H2 accuracy)
   sub <- unique(c(order(-out$k_full)[1:6], order(-out$L_base)[1:4], order(out$k_full)[1:4]))[1:nsub]
   sub <- sub[!is.na(sub)]
-  eref <- sapply(sub, function(i){ keep<-rep(TRUE,N); keep[i]<-FALSE
-    d<-gibbs_lmm(y,grp,J,sigma,S=1500,warm=500,keep=keep)
-    log(mean(dnorm(y[i], d$mu+d$a[,grp[i]], sigma))) })
+  eref <- sapply(sub, function(i) gold_gibbs(y,grp,J,sigma,i,S=1500,warm=500))
   out$rep<-r; per_fold[[r]]<-out
   acc[[r]]<-data.frame(rep=r, obs=sub, k_full=out$k_full[sub],
                        e_full=out$elpd_full[sub], e_rb=out$elpd_rb[sub], e_ref=eref)

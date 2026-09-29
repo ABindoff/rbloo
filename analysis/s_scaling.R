@@ -15,11 +15,8 @@ elpds <- function(y, grp, sigma, dr) {
   o <- rb_gibbs(y, grp, sigma, dr)
   list(k=o$k_full, e_full=o$elpd_full, e_rb=o$elpd_rb)
 }
-refit_gold <- function(y, grp, J, sigma, i){
-  keep<-rep(TRUE,length(y)); keep[i]<-FALSE
-  d<-gibbs_lmm(y,grp,J,sigma,S=6000,warm=1500,keep=keep,thin=1)
-  log(mean(dnorm(y[i], d$mu + d$a[,grp[i]], sigma)))
-}
+refit_gold <- function(y, grp, J, sigma, i)
+  gold_gibbs(y, grp, J, sigma, i, S=6000, warm=1500, thin=1)
 
 n_j<-c(1,1,1,1,2,2,3,5,8); J<-length(n_j); N<-sum(n_j); grp<-rep(1:J,n_j)
 sigma<-1.0; su_true<-1.4; S_max<-8000; S_grid<-c(250,500,1000,2000,4000,8000)

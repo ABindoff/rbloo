@@ -27,12 +27,8 @@ cat(sprintf("refitting %d folds across k buckets: %s\n", length(samp),
             paste(names(table(buck[samp])), table(buck[samp]), sep=":", collapse="  ")))
 
 # exact leave-one-out refit for each sampled fold (marginal predictive)
-exact <- sapply(samp, function(i){
-  fi <- update(M1, newdata=epilepsy[-i,], refresh=0, recompile=FALSE)
-  ll <- log_lik(fi, newdata=epilepsy[i,,drop=FALSE], allow_new_levels=TRUE,
-                sample_new_levels="gaussian")
-  matrixStats::logSumExp(ll) - log(length(ll))
-})
+# (held-out RE integrated on each refit draw, not sampled: gold_brms)
+exact <- gold_brms(M1, samp, seed=3000)
 
 D <- data.frame(obs=samp, k=k[samp], e_psis=e_psis[samp], e_rb=e_rb[samp], e_exact=exact)
 D$err_psis <- D$e_psis - D$e_exact; D$err_rb <- D$e_rb - D$e_exact

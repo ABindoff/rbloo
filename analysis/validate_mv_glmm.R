@@ -31,11 +31,7 @@ cat(sprintf("PSIS-LOO #(k>0.7)=%d (max %.2f);  RB-LOO #(k>0.7)=%d (max %.2f)\n",
 ## ---- brute-force exact refit on a stratified sample of folds ----
 set.seed(3)
 samp <- unique(c(order(-k_full)[1:8], sample(which(k_full<0.5), 8)))
-exact <- sapply(samp, function(i){
-  fi <- update(fit, newdata=dat[-i,], refresh=0, recompile=FALSE)
-  ll <- log_lik(fi, newdata=dat[i,,drop=FALSE])
-  logSumExp(ll) - log(length(ll))
-})
+exact <- gold_brms(fit, samp, seed=3000)   # held-out RE integrated per refit draw
 D <- data.frame(k=k_full[samp], e_rb=e_rb[samp], e_full=e_full[samp], e_exact=exact)
 rmse <- function(a,b) sqrt(mean((a-b)^2))
 cat("\n================ MV-GLMM RB-LOO exactness ================\n")

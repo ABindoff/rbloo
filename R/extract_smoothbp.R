@@ -218,16 +218,6 @@ rb_loo.smoothbp_fit <- function(fit, base_cut = 0.7, n_quad = NULL,
     mx <- max(ll)
     e_exact[m] <- mx + log(mean(exp(ll - mx)))
   }
-  # substitute into a copy of the RB loo object, mirroring what brms::reloo
-  # does on the brms path: exact elpd, pareto_k = 0, estimates recomputed
-  loo_exact <- out$loo_rb
-  loo_exact$pointwise[idx, "elpd_loo"] <- e_exact
-  if ("looic" %in% colnames(loo_exact$pointwise))
-    loo_exact$pointwise[idx, "looic"] <- -2 * e_exact
-  loo_exact$diagnostics$pareto_k[idx] <- 0
-  for (cn in intersect(rownames(loo_exact$estimates), c("elpd_loo", "looic"))) {
-    pw <- loo_exact$pointwise[, cn]
-    loo_exact$estimates[cn, ] <- c(sum(pw), sqrt(length(pw) * stats::var(pw)))
-  }
+  loo_exact <- .rb_loo_substitute(out$loo_rb, idx, e_exact)
   .rb_reloo_merge(out, loo_exact, idx)
 }

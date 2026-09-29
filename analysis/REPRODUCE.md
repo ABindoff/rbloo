@@ -6,13 +6,20 @@ and PSIS-LOO number comes from the package engine in `../R`. Set `RBLOO_REPO`
 to the package root to run a script from another directory. Each Stan-based
 script writes `<stem>_sessionInfo.txt` beside its `.rds`.
 
+Gold standards are exact refits that integrate the held-out random effect on
+every refit draw: `gold_brms()` (the package's `.rb_exact_loo_brms()`) for
+brms fits and `gold_gibbs()` (closed form) for the Gibbs experiments. Neither
+samples the held-out effect from its prior, as `brms::reloo()` does when the
+refit has lost the observation's group. The negative-binomial model in
+`verify_m2_full.R` has no random effect, so `brms::reloo()` is exact there.
+
 | Paper item | Script | Output | Notes |
 |---|---|---|---|
 | Table 1, Gaussian row; Figure 1 | `rb_loo.R` | `rb_loo_gateG1.rds`, `.png` | conjugate Gibbs, about 30 s |
-| Table 1, logistic row | `replicate_glmm.R` | `replicate_glmm.rds`, `.png` | brms; reloo on the first 10 replicates |
+| Table 1, logistic row | `replicate_glmm.R` | `replicate_glmm.rds`, `.png` | brms; exact refits on the first 10 replicates |
 | Section E-MM | `emm_moment_match.R` | `emm_moment_match.rds`, `.png` | brms; `EMM_REPS` sets replicates (default 6) |
 | Section E-real | `ereal_epilepsy.R` | `ereal_epilepsy.rds`, `.png` | brms |
-| Section E-real, observation-level model | `ereal_epilepsy_olre.R` | `ereal_epilepsy_olre.rds`, `.png` | brms; reloo of about 97 folds, about 80 min |
+| Section E-real, observation-level model | `ereal_epilepsy_olre.R` | `ereal_epilepsy_olre.rds`, `.png` | brms; exact refits of about 97 folds, about 80 min |
 | Section E-decision, fold-wise adjudication | `adjudicate.R` | `adjudicate.rds` | brms; 40 exact refits |
 | Section E-decision, verdicts | `verify_m2_full.R` | `e_decision.rds` | needs `ereal_epilepsy_olre.rds` |
 | Figure (E-decision) | `make_decision_fig.R` | `e_decision.png` | needs `e_decision.rds`, `adjudicate.rds` |

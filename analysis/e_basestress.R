@@ -18,13 +18,9 @@
 # =====================================================================
 source("common.R"); suppressMessages(library(loo)); set.seed(1)
 
-# brute-force refit gold (MARGINAL estimand, matches RB): leave i out, refit, then
-# predictive = mean over refit draws of N(y_i | mu + a_{grp}, sigma).
-refit_elpd <- function(y, grp, J, sigma, i){
-  keep<-rep(TRUE,length(y)); keep[i]<-FALSE
-  d<-gibbs_lmm(y,grp,J,sigma,S=1500,warm=600,keep=keep)
-  log(mean(dnorm(y[i], d$mu + d$a[,grp[i]], sigma)))
-}
+# brute-force refit gold (marginal estimand, matches RB): leave i out, refit,
+# integrate a_j exactly on each refit draw (gold_gibbs, common.R).
+refit_elpd <- function(y, grp, J, sigma, i) gold_gibbs(y, grp, J, sigma, i, S=1500, warm=600)
 
 ## few-groups designs: base (sigma_u, mu) poorly identified -> base IS strained
 configs<-list(c(1,1,1,2), c(1,1,1,1,2), c(1,1,1,1,2,3), c(1,1,2,2)); REP<-90

@@ -2,7 +2,8 @@
 # Replicated logistic GLMM (Table 1 logistic row): C1 / C2 / H5 with MCSE.
 # brms fits (rstan backend, compiled once and updated per replicate); RB-LOO
 # and the structural leverage from the package call rb_loo(fit); gold =
-# brms::reloo() exact refit of every k > 0.7 fold on the first RELOO_REPS
+# an exact refit of every k > 0.7 fold (gold_brms: the held-out
+# random effect integrated on each refit draw, not sampled) on the first RELOO_REPS
 # replicates. (project: fibr_sbc)
 #
 # Until rbloo 0.2.0 this script used rstanarm and a private copy of the
@@ -36,9 +37,9 @@ for(r in 1:REPS){
   cured[r]<-if(any(bad)) mean(o$k_rb[bad]<0.7) else NA
   mkf[r]<-mean(o$k_full); mkr[r]<-mean(o$k_rb)
   poolfold[[r]]<-data.frame(h_struct=o$h_struct,k_full=o$k_full,k_rb=o$k_rb)
-  if(r<=RELOO_REPS){ lw<-suppressWarnings(loo(fit)); lg<-suppressWarnings(reloo(fit,loo=lw,k_threshold=0.7))
-    eg<-lg$pointwise[,"elpd_loo"]; hi<-which(o$k_full>0.7)
-    if(length(hi)) acc[[r]]<-data.frame(e_full=o$e_full[hi],e_rb=o$e_rb[hi],e_gold=eg[hi]) }
+  if(r<=RELOO_REPS){ hi<-which(o$k_full>0.7)
+    if(length(hi)) acc[[r]]<-data.frame(e_full=o$e_full[hi],e_rb=o$e_rb[hi],
+                                        e_gold=gold_brms(fit,hi,seed=1000*r)) }
   cat(sprintf("  rep %2d/%d: k>0.7=%d  C1 rho=%.2f auc=%.2f  cured=%.0f%%\n",
               r,REPS,sum(bad),c1_rho[r],c1_auc[r],100*cured[r]))
 }

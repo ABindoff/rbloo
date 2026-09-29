@@ -36,8 +36,10 @@ rmse<-function(a,b) sqrt(mean((a-b)^2))
 
 ## ---- gold : reloo exact refit of high-k folds ----
 lw <- suppressWarnings(loo(fit))
-t0<-Sys.time(); rl <- suppressWarnings(reloo(fit, loo=lw, k_threshold=0.7))
-reloo_secs<-as.numeric(Sys.time()-t0,units="secs"); e_gold<-rl$pointwise[,"elpd_loo"]
+# gold: exact refit of every k>0.7 fold, held-out RE integrated (gold_brms);
+# the other folds keep their PSIS value, as brms::reloo(k_threshold = 0.7) would
+t0<-Sys.time(); e_gold <- e_full; e_gold[hi] <- gold_brms(fit, hi, seed=7000)
+reloo_secs<-as.numeric(Sys.time()-t0,units="secs")
 
 ## ---- moment matching comparator ----
 t0<-Sys.time(); mm <- tryCatch(suppressWarnings(loo_moment_match(fit, loo=lw, k_threshold=0.7)),

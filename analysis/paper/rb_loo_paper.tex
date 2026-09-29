@@ -53,7 +53,15 @@
 %    real chain ids); the Gibbs-based Gaussian scripts reproduce their old
 %    output to 1e-13. replicate_glmm.R moved from rstanarm + a private
 %    estimator to brms + rb_loo(fit). analysis/REPRODUCE.md maps paper items
-%    to scripts. Still to do: the quadrature gold standard, then regenerate.
+%    to scripts.
+% STATUS (2026-09-29): gold standard. Every refit gold now integrates the
+%    held-out random effect on each refit draw (brms: .rb_exact_loo_brms;
+%    Gibbs: gold_gibbs) instead of brms::reloo()'s single prior draw per
+%    posterior draw. On the Gaussian G1 experiment this halves RB-LOO's
+%    high-k RMSE against the gold (0.096 -> 0.048; PSIS 0.232 -> 0.211):
+%    half the reported RB "error" was gold noise. "reloo" in the text now
+%    means this exact refit; E-decision's "reloo at 0.7" rung is the exact
+%    refit of the k>0.7 folds. Still to do: regenerate every number.
 % =====================================================================
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,amssymb,amsthm}

@@ -175,3 +175,26 @@ test_that("the smoothbp singleton branch marginalises the dropped level", {
   # refit branch uses, so the two agree up to MC error between posteriors
   expect_lt(abs(out$pointwise$elpd_rb[i_s] - rb$pointwise$elpd_rb[i_s]), 1)
 })
+
+# --- the exact refit integrates the dropped level instead of sampling it ----
+test_that("exact refit matches a high-precision Monte Carlo reference (brms)", {
+  skip_on_cran()
+  skip_if_not_installed("brms")
+  set.seed(2); N <- 40; x <- stats::rnorm(N); u <- stats::rnorm(N, 0, 1.2)
+  d <- data.frame(y = stats::rpois(N, exp(0.8 + 0.5 * x + u)), x = x,
+                  obs = factor(1:N))
+  fit <- brms::brm(y ~ x + (1 | obs), data = d, family = stats::poisson(),
+                   chains = 2, iter = 800, refresh = 0, seed = 1,
+                   save_pars = brms::save_pars(all = TRUE))
+  i <- which.max(d$y)                                   # a singleton, extreme count
+  ex <- .rb_exact_loo_brms(fit, i, seed = 10, verbose = FALSE)
+  rf <- suppressWarnings(stats::update(fit, newdata = d[-i, ], refresh = 0, seed = 10 + i))
+  eta <- as.numeric(brms::posterior_linpred(rf, newdata = d[i, ], re_formula = NA))
+  sg  <- as.numeric(posterior::as_draws_matrix(rf)[, "sd_obs__Intercept"])
+  lme <- function(l) { mx <- max(l); mx + log(mean(exp(l - mx))) }
+  set.seed(3)
+  ref <- lme(vapply(seq_along(eta), function(s)
+    lme(stats::dpois(d$y[i], exp(eta[s] + stats::rnorm(4000, 0, sg[s])), log = TRUE)), 0))
+  expect_lt(abs(ex$elpd - ref), 0.02)
+  expect_true(is.finite(ex$mcse) && ex$mcse > 0)
+})

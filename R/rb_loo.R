@@ -49,7 +49,11 @@
 #'   fold, with the exact leave-one-out elpd substituted into \code{elpd_rb},
 #'   the fold's Pareto-k set to 0 (exact, no importance sampling) and its
 #'   refit flag cleared. The refit observation indices are recorded in
-#'   \code{meta$reloo_obs}. brms fits delegate to \code{brms::reloo()};
+#'   \code{meta$reloo_obs}. brms fits are refit with \code{update()}, and
+#'   the held-out observation's random effect is integrated exactly on each
+#'   refit draw (closed form, or adaptive quadrature), where
+#'   \code{brms::reloo()} would sample it from its prior whenever the
+#'   refit has lost the observation's group;
 #'   smoothbp fits refit via \code{update.smoothbp_fit()} (needs a smoothbp
 #'   version providing it; spike-and-slab fits are not supported). Each fold
 #'   costs a full refit, so run \code{rb_loo(fit)} first if you want to see
@@ -452,17 +456,14 @@ rb_loo.default <- function(fit, ...)
 }
 
 # ---------------------------------------------------------------------
-# Exact refit of the residual flagged folds (brms fits only).
+# Exact refit of the residual flagged folds (brms fits).
 #
-# brms::reloo() accepts any loo-class object alongside the brmsfit, and
-# loo_rb IS one: its pareto_k are the RB-LOO k-hats, so pareto_k_ids()
-# inside reloo() selects exactly the folds rb_loo flagged. check = FALSE
-# is required because a matrix-built loo object carries no brms yhash
-# attribute (the response-hash check would false-positive). The refit
-# computes the exact LOO predictive p(y_i | y_-i) -- the same estimand
-# elpd_rb approximates -- so the exact values are substituted pointwise
-# and the fold flags cleared. brms::reloo() sets pareto_k = 0 for refit
-# folds (exact, no importance sampling); the merge carries that through.
+# One refit per flagged fold on data[-i, ]; the exact LOO predictive
+# p(y_i | y_-i) -- the same estimand elpd_rb approximates -- is averaged over
+# the refit posterior with the held-out random effect integrated per draw
+# (.rb_exact_loo_brms, R/refit.R), not sampled from its prior as
+# brms::reloo() does for a group the refit has lost. The exact values are
+# substituted pointwise, pareto_k set to 0 and the fold flags cleared.
 # ---------------------------------------------------------------------
 .rb_reloo_merge <- function(out, loo_exact, idx) {
   out$pointwise$elpd_rb[idx]    <- loo_exact$pointwise[idx, "elpd_loo"]
@@ -474,6 +475,20 @@ rb_loo.default <- function(fit, ...)
   out
 }
 
+# substitute exact pointwise elpd into a copy of a loo object: pareto_k = 0
+# (no importance sampling) and the estimates recomputed
+.rb_loo_substitute <- function(lo, idx, e_exact) {
+  lo$pointwise[idx, "elpd_loo"] <- e_exact
+  if ("looic" %in% colnames(lo$pointwise))
+    lo$pointwise[idx, "looic"] <- -2 * e_exact
+  lo$diagnostics$pareto_k[idx] <- 0
+  for (cn in intersect(rownames(lo$estimates), c("elpd_loo", "looic"))) {
+    pw <- lo$pointwise[, cn]
+    lo$estimates[cn, ] <- c(sum(pw), sqrt(length(pw) * stats::var(pw)))
+  }
+  lo
+}
+
 .rb_reloo_brms <- function(out, fit, base_cut) {
   idx <- which(out$refit_flag)
   if (!length(idx)) {
@@ -481,11 +496,10 @@ rb_loo.default <- function(fit, ...)
             "; nothing to refit.")
     return(out)
   }
-  message("rb_loo: refitting ", length(idx), " flagged fold(s) exactly via ",
-          "brms::reloo() (one Stan refit per fold) ...")
-  loo_exact <- brms::reloo(fit, loo = out$loo_rb, k_threshold = base_cut,
-                           check = FALSE)
-  .rb_reloo_merge(out, loo_exact, idx)
+  message("rb_loo: refitting ", length(idx), " flagged fold(s) exactly (one ",
+          "Stan refit per fold) ...")
+  ex <- .rb_exact_loo_brms(fit, idx)
+  .rb_reloo_merge(out, .rb_loo_substitute(out$loo_rb, idx, ex$elpd), idx)
 }
 
 # per-family conditional log-likelihood on a matrix of linear predictors

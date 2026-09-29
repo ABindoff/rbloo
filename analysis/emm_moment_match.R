@@ -54,11 +54,10 @@ for(r in 1:REPS){
                 n_mm_opt, mm_secs, sum(k_mm>0.7), max(k_mm)))
   } else { e_mm<-rep(NA,length(k_full)); k_mm<-rep(NA,length(k_full)); n_mm_opt<-NA }
 
-  ## reloo gold : exact refit of every k>0.7 fold
+  ## gold : exact refit of every k>0.7 fold, held-out RE integrated (gold_brms)
   t_rl <- Sys.time()
-  rl <- suppressWarnings(reloo(fit, loo=lw, k_threshold=0.7))
+  e_gold <- rep(NA_real_, length(k_full)); e_gold[hi] <- gold_brms(fit, hi, seed=1000*r)
   rl_secs <- as.numeric(Sys.time()-t_rl, units="secs")
-  e_gold <- rl$pointwise[,"elpd_loo"]
   cat(sprintf("  reloo: %d refits (%.0fs)\n", n_hi, rl_secs))
 
   ## per-fold accuracy on the high-k folds

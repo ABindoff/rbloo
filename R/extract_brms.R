@@ -239,7 +239,7 @@ rb_loo.stanreg <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
   .rb_validate_args(base_cut, n_quad, quad_range, reloo, quad)
   if (isTRUE(reloo))
     stop("rb_loo: reloo = TRUE is only implemented for brmsfit objects (it ",
-         "delegates to brms::reloo). For rstanarm, refit high-k folds with ",
+         "is implemented for brmsfit only). For rstanarm, refit high-k folds with ",
          "rstanarm::loo(fit, k_threshold = ", base_cut, ") instead.",
          call. = FALSE)
   if (!requireNamespace("rstanarm", quietly=TRUE))

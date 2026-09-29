@@ -89,3 +89,25 @@ rb_gibbs <- function(y, grp, sigma, draws, base_cut = 0.7) {
              elpd_full = eng$pointwise$elpd_full, elpd_rb = eng$pointwise$elpd_rb,
              refit_flag = eng$refit_flag)
 }
+
+# ---------------------------------------------------------------------
+# Exact leave-one-out gold for the Gibbs experiments: refit without i, then
+# integrate a_j in closed form on each refit draw,
+#   p(y_i | y_{j\i}, mu, sigma_u) = N(y_i | mu + S_{-i}/P_{-i}, sigma^2 + 1/P_{-i}),
+# instead of averaging N(y_i | mu + a_j, sigma^2) over sampled a_j (which, for
+# a singleton, are prior draws). Same Gibbs call, so the RNG stream is unchanged.
+# ---------------------------------------------------------------------
+gold_gibbs <- function(y, grp, J, sigma, i, ...) {
+  keep <- rep(TRUE, length(y)); keep[i] <- FALSE
+  d <- gibbs_lmm(y, grp, J, sigma, keep = keep, ...)
+  s2 <- sigma^2; oth <- setdiff(which(grp == grp[i]), i)
+  Smi <- if (length(oth)) rowSums(outer(rep(1, length(d$mu)), y[oth]) - d$mu) / s2 else 0
+  Pmi <- 1 / d$su^2 + length(oth) / s2
+  l <- dnorm(y[i], d$mu + Smi / Pmi, sqrt(s2 + 1 / Pmi), log = TRUE)
+  mx <- max(l); mx + log(mean(exp(l - mx)))
+}
+
+# Exact leave-one-out gold for brms fits (package, R/refit.R): one refit per
+# fold, the held-out random effect integrated on each refit draw.
+gold_brms <- function(fit, idx, seed = NULL)
+  .rb_exact_loo_brms(fit, idx, seed = seed, verbose = FALSE)$elpd
