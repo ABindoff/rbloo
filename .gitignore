@@ -36,3 +36,6 @@ Thumbs.db
 # internal process notes (kept locally, not published)
 analysis/HANDOFF_paper.md
 analysis/REVIEW_synthesis.md
+
+# local reproducibility-tool state
+.repro/
