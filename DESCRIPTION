@@ -25,6 +25,7 @@ Imports:
     utils
 Suggests:
     brms,
+    hcond,
     mcp,
     rstanarm,
     smoothbp,

@@ -222,13 +222,14 @@ rb_loo.default <- function(fit, ...)
 
   ## ---- RB-LOO: marginalise the RE block given each base draw ----
   Lrb <- matrix(0, S, N)
+  engine <- "r"; Lrb_h <- NULL
   if (family != "gaussian" && quad == "adaptive") {
-    rule <- .gh_rule(n_quad)
-    for (j in unique(gidx)) {
-      idx <- which(gidx == j)
-      Lrb[, idx] <- .rb_group_agq1(y[idx], etaF[, idx, drop=FALSE], sigu, family,
-                                   if (is.null(trials)) NULL else trials[idx], rule)
-    }
+    engine <- .rb_engine_choice()
+    Lrb <- if (engine == "rust")
+      .rb_loo_agq1_hcond(y, gidx, etaF, sigu, family, trials, n_quad)
+    else .rb_loo_agq1_r(y, gidx, etaF, sigu, family, trials, n_quad)
+    if (engine == "both")
+      Lrb_h <- .rb_loo_agq1_hcond(y, gidx, etaF, sigu, family, trials, n_quad)
   }
   grid <- seq(-quad_range, quad_range, length.out = n_quad)   # standardised RE nodes
   lp0  <- -0.5 * grid^2                             # log N(u|0,sigu^2) up to const & Jacobian
@@ -261,6 +262,8 @@ rb_loo.default <- function(fit, ...)
   lf <- loo_of(Lf); lr <- loo_of(Lrb)
   k_full <- lf$diagnostics$pareto_k; e_full <- lf$pointwise[,"elpd_loo"]
   k_base <- lr$diagnostics$pareto_k; e_rb   <- lr$pointwise[,"elpd_loo"]
+  engine_check <- if (!is.null(Lrb_h))
+    .rb_engine_compare(Lrb, Lrb_h, lr, loo_of(Lrb_h), family, G) else NULL
 
   ## ---- a-priori pooling factor + structural leverage (fibr) ----
   su_h <- mean(sigu)
@@ -277,8 +280,89 @@ rb_loo.default <- function(fit, ...)
     refit_flag          = (k_base > base_cut),
     estimates           = c(elpd_rb=sum(e_rb), elpd_full=sum(e_full)),
     loo_rb=lr, loo_full=lf,
-    meta = list(family=family, N=N, G=G, base_cut=base_cut)
+    meta = list(family=family, N=N, G=G, base_cut=base_cut, engine=engine,
+                engine_check=engine_check)
   ), class="rb_loo")
+}
+
+# ---------------------------------------------------------------------
+# Engine for the scalar random-intercept quadrature (non-Gaussian families,
+# quad = "adaptive"), chosen by options(rbloo.engine = ...), or by the
+# environment variable RBLOO_ENGINE when the option is unset:
+#   "r"    (default) the R implementation in R/quadrature.R;
+#   "rust" the hcond package: the same Gauss-Hermite rule, centring and
+#          leverage refit rule (.rb_lev_cut, maximised over draws), so results
+#          agree to rounding (about 1e-13 in tests); faster, and multithreaded
+#          with options(rbloo.threads = k);
+#   "both" a validation mode: computes both on the same draws, returns the R
+#          result, records the discrepancy in meta$engine_check, and appends
+#          it to the CSV file named by RBLOO_ENGINE_LOG if that is set.
+# ---------------------------------------------------------------------
+.rb_engine_choice <- function() {
+  e <- getOption("rbloo.engine", Sys.getenv("RBLOO_ENGINE", "r"))
+  if (!is.character(e) || length(e) != 1L || !e %in% c("r", "rust", "both"))
+    stop("rbloo: option `rbloo.engine` must be \"r\", \"rust\" or \"both\".",
+         call. = FALSE)
+  if (e != "r" && !requireNamespace("hcond", quietly = TRUE))
+    stop("rbloo: option `rbloo.engine = \"", e, "\"` needs the hcond package, ",
+         "which is not installed.", call. = FALSE)
+  e
+}
+
+.rb_loo_agq1_r <- function(y, gidx, etaF, sigu, family, trials, n_quad) {
+  Lrb <- matrix(0, nrow(etaF), ncol(etaF))
+  rule <- .gh_rule(n_quad)
+  for (j in unique(gidx)) {
+    idx <- which(gidx == j)
+    Lrb[, idx] <- .rb_group_agq1(y[idx], etaF[, idx, drop=FALSE], sigu, family,
+                                 if (is.null(trials)) NULL else trials[idx], rule)
+  }
+  Lrb
+}
+
+.rb_loo_agq1_hcond <- function(y, gidx, etaF, sigu, family, trials, n_quad) {
+  d <- hcond::hcond_data(y, gidx, family, trials = trials)
+  L <- hcond::cond_loo(d, etaF, mu = 0, sigma = sigu, n_quad = n_quad,
+                       lev_cut = .rb_lev_cut,
+                       threads = getOption("rbloo.threads", 1L))
+  nc <- attr(L, "nonconverged")
+  if (!is.null(nc) && nc > 0L)
+    warning("rbloo: hcond reported ", nc, " non-converged conditional-mode ",
+            "solves; the affected folds are NaN.", call. = FALSE)
+  matrix(as.numeric(L), nrow(L), ncol(L))
+}
+
+# Discrepancy between the two engines on the same draws (validation mode).
+.rb_engine_compare <- function(Lr, Lh, lr, lh, family, G) {
+  kr <- lr$diagnostics$pareto_k; kh <- lh$diagnostics$pareto_k
+  er <- lr$pointwise[, "elpd_loo"]; eh <- lh$pointwise[, "elpd_loo"]
+  cross <- which((kr > 0.7) != (kh > 0.7))
+  chk <- data.frame(
+    time = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), script = .rb_script_name(),
+    family = family, N = ncol(Lr), G = G, S = nrow(Lr),
+    max_abs_loglik = .rb_max_absdiff(Lr, Lh), max_abs_elpd = .rb_max_absdiff(er, eh),
+    abs_elpd_total = abs(sum(er) - sum(eh)), max_abs_khat = .rb_max_absdiff(kr, kh),
+    n_khat_gt07_r = sum(kr > 0.7), n_khat_gt07_rust = sum(kh > 0.7),
+    n_crossing_07 = length(cross), crossing_obs = paste(cross, collapse = ";"),
+    stringsAsFactors = FALSE)
+  log <- Sys.getenv("RBLOO_ENGINE_LOG")
+  if (nzchar(log))
+    utils::write.table(chk, log, sep = ",", row.names = FALSE,
+                       col.names = !file.exists(log), append = file.exists(log))
+  chk
+}
+
+# Largest absolute difference, counting equal values (including equal
+# non-finite ones, e.g. k-hat = Inf on both sides) as no difference.
+.rb_max_absdiff <- function(a, b) {
+  d <- abs(a - b)
+  d[(is.na(a) & is.na(b)) | (!is.na(a) & !is.na(b) & a == b)] <- 0
+  max(d)
+}
+
+.rb_script_name <- function() {
+  a <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
+  if (length(a)) basename(sub("^--file=", "", a[1])) else "interactive"
 }
 
 # =====================================================================

@@ -1,3 +1,17 @@
+# rbloo (development version)
+
+* New option `rbloo.engine` selects the engine for the scalar
+  random-intercept quadrature (Bernoulli, binomial and Poisson models):
+  `"r"` (default, unchanged) or `"rust"`, which uses the hcond package. Both
+  apply the same adaptive Gauss-Hermite rule, centring and leverage refit
+  rule, and agree to rounding (about 1e-13 in tests); the hcond engine is
+  about five times faster single-threaded and can use several threads
+  (`options(rbloo.threads = k)`). `"both"` computes both on the same draws,
+  keeps the R result and records the discrepancy (validation only). The
+  environment variable `RBLOO_ENGINE` sets the default when the option is
+  unset. hcond is a suggested package; the default needs nothing new.
+* `rb_loo()` records the engine used in `meta$engine`.
+
 # rbloo 0.2.0
 
 * Non-Gaussian random effects (Bernoulli, binomial, Poisson; 1 to 3
