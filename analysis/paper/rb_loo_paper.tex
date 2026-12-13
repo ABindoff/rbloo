@@ -73,6 +73,21 @@
 %    (what their comparison changed here) and for the brute + MC gold; the
 %    gold is described as the exact refit; the quadrature is described as
 %    adaptive Gauss-Hermite; the logistic priors are stated.
+% STATUS (2026-11-11): quadrature accuracy scoped. The "1e-3 nats per fold at
+%    any group size" claim (T4 and the method section) fails for strongly
+%    skewed conditionals: measured against hcond's adaptive Gauss-Kronrod
+%    integral (verified against integrate() to 1e-14), a single Poisson zero
+%    gives 15-node errors of 1.2e-4 (sigma_u = 2), 2.6e-4 (3) and 2.5e-3 (4)
+%    nats; 41 nodes give 2e-7 and 4e-5. Text now states the condition and
+%    points to n_quad. Software paragraph mentions the optional hcond engine
+%    (rbloo.engine = "rust"); analysis/run_engine_check.ps1 showed it
+%    reproduces the R engine on all 34 non-Gaussian rb_loo() calls in the
+%    paper's scripts (max pointwise elpd difference 1.3e-13, no k-hat
+%    crossings). analysis/check_aghq_accuracy.R (epilepsy OLRE, 4000 x 236):
+%    15-node vs exact integral, max pointwise elpd error 2.1e-9, log-lik
+%    matrix 2.3e-8, totals equal to 1e-6, no k-hat change, RMSE vs the exact
+%    refits unchanged (0.0063); sigma_u median 0.60, all conditionals with
+%    skewness < 0.5. E-real and E-decision numbers stand; E-decision now says so.
 % =====================================================================
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,amssymb,amsthm}
@@ -449,7 +464,9 @@ for a Gaussian random-effect block (the rank-1 downdate of
 Section~\ref{sec:method}); \emph{numerically exact} for a scalar Bernoulli,
 binomial or Poisson random-intercept block, where the one-dimensional integral over
 $\alpha_j$ is evaluated by adaptive Gauss--Hermite quadrature to within $10^{-3}$
-nats per fold (independent of any auxiliary-variable representation); and \emph{approximate} for a non-linear
+nats per fold except when its conditional is strongly skewed, an error that falls as
+nodes are added (Section~\ref{sec:method}; independent of any auxiliary-variable
+representation); and \emph{approximate} for a non-linear
 block (a smooth change-point, a GP length-scale), with error controlled by the
 non-Gaussianity of the conditional and degrading predictably
 (Section~\ref{sec:boundary}). The remaining Monte Carlo error, in every case, is
@@ -510,8 +527,14 @@ adaptive Gauss--Hermite quadrature \citep{naylor1982applications}: a Gauss--Herm
 centred at the mode of its own integrand and scaled by the curvature there ($15$ nodes
 by default; $9$ and $7$ per dimension for two and three random effects). Against
 high-precision numerical integration this is accurate to $10^{-3}$ nats per fold at
-any group size, whereas a fixed grid laid out in prior standard deviations
-under-resolves groups whose data dominate the prior. To keep the cost linear in group
+any group size unless the conditional of $\alpha_j$ is strongly skewed, which
+happens when a group's data are a few zero counts under a diffuse random effect: for
+a single Poisson zero the error is $1.2\times10^{-4}$ nats at $\sigma_u=2$ but
+$2.5\times10^{-3}$ at $\sigma_u=4$ ($2\times10^{-7}$ and $4\times10^{-5}$ with $41$
+nodes). The node count is an argument of \texttt{rb\_loo()}, and comparing two node
+counts is a cheap convergence check (Section~\ref{sec:decision}). A fixed grid laid
+out in prior standard deviations, by contrast, under-resolves groups whose data
+dominate the prior. To keep the cost linear in group
 size, a fold reuses the whole-group rule unless its leverage exceeds $0.05$; the
 leverages in a group sum to at most $p$, so few folds need a rule of their own. Because
 $\alpha_j$ is integrated out rather than importance-reweighted, the fiber-driven
@@ -533,7 +556,11 @@ only a few percent of folds.
 \texttt{rb\_loo(fit)}, an S3 method over \texttt{brmsfit} / \texttt{stanreg}
 returning, per observation, the pooling factor and structural leverage (a-priori
 triage), the RB-LOO pointwise elpd and base $\khat$, and the refit flag. It
-targets the \texttt{loo} ecosystem as a drop-in.
+targets the \texttt{loo} ecosystem as a drop-in. The scalar random-intercept
+quadrature can optionally run in the compiled \texttt{hcond} engine
+(\texttt{options(rbloo.engine = "rust")}), which applies the same rule and refit
+decision; on every non-Gaussian fit reported here it reproduces the R implementation
+to $10^{-12}$ nats per fold, and it is about five times faster on one thread.
 
 % =====================================================================
 \section{Experiments}\label{sec:experiments}
@@ -714,7 +741,10 @@ already biased on the $0.55$--$0.7$ folds ($+0.091$) that \texttt{reloo} at thre
 $0.7$ does not refit. The standard \texttt{reloo} remedy therefore inherits residual
 PSIS over-optimism on its sub-threshold folds; its $+11.0$ is itself optimistic, and
 RB-LOO's $+3.1$, quadrature-converged (the model's total RB-LOO elpd changes by
-$10^{-7}$ nats between $15$ and $41$ adaptive Gauss--Hermite nodes) and validated
+$10^{-7}$ nats between $15$ and $41$ adaptive Gauss--Hermite nodes, and no fold's elpd
+differs by more than $2\times10^{-9}$ nats from an adaptive Gauss--Kronrod integral
+accurate to rounding error; with $\sigma_u\approx0.6$ the conditionals are far from
+the skewed regime of Section~\ref{sec:method}) and validated
 fold-wise against exact refits, is the
 correct verdict. The comparison is consistent: each model's elpd is computed by a
 method accurate for that model. $M_1$'s failing per-observation effect is what RB-LOO
