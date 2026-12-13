@@ -44,7 +44,7 @@ loo::loo_compare
 #' @return a \code{compare.loo} matrix, as returned by
 #'   \code{loo::loo_compare()}: models ordered best-first, with
 #'   \code{elpd_diff} and \code{se_diff} in the leading columns.
-#' @export
+#' @exportS3Method loo::loo_compare
 loo_compare.rb_loo <- function(x, ...) {
   objs <- c(list(x), list(...))
   # row labels from the calling expressions, as loo_compare() itself does

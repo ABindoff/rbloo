@@ -39,3 +39,6 @@ analysis/REVIEW_synthesis.md
 
 # local reproducibility-tool state
 .repro/
+
+# scratch output of analysis/run_engine_check.ps1
+analysis_engine_check/

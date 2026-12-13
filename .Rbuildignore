@@ -7,3 +7,5 @@
 ^\.gitignore$
 ^\.repro$
 ^\.claude$
+^PLAN_.*\.md$
+^analysis_engine_check$

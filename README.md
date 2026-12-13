@@ -15,8 +15,7 @@ failures disappear at **zero refit cost**, matching exact refits.
 ## Install
 
 ```r
-install.packages("rbloo")                    # CRAN release
-# development version, including the changes listed in NEWS.md:
+# rbloo is not yet on CRAN; install from GitHub:
 # install.packages("remotes")
 remotes::install_github("ABindoff/rbloo")
 ```

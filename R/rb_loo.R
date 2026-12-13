@@ -59,6 +59,28 @@
 #'   costs a full refit, so run \code{rb_loo(fit)} first if you want to see
 #'   how many folds are flagged before committing.
 #' @param ... passed to methods; currently unused.
+#'
+#' @section Options and environment variables:
+#' These affect only the scalar random-intercept quadrature for Bernoulli,
+#' binomial and Poisson models under \code{quad = "adaptive"}.
+#' \describe{
+#'   \item{\code{options(rbloo.engine = )}}{the quadrature engine.
+#'     \code{"r"} (default) is the R implementation. \code{"rust"} uses the
+#'     \pkg{hcond} package, which applies the same adaptive Gauss-Hermite
+#'     rule, centring and leverage refit rule, so results agree to rounding;
+#'     it is faster and can use several threads. \code{"both"} computes both
+#'     engines on the same draws, returns the R result and records the
+#'     discrepancy in \code{meta$engine_check} (for validation only). Any
+#'     value other than \code{"r"} needs \pkg{hcond} installed.}
+#'   \item{\code{options(rbloo.threads = )}}{number of threads used by the
+#'     \code{"rust"} engine (default 1).}
+#'   \item{\env{RBLOO_ENGINE}}{sets the engine when \code{rbloo.engine} is
+#'     unset; same values.}
+#'   \item{\env{RBLOO_ENGINE_LOG}}{under engine \code{"both"}, the path of a
+#'     CSV file to which each call's engine discrepancy is appended.}
+#' }
+#' The engine used is recorded in \code{meta$engine}.
+#'
 #' @return an object of class "rb_loo"
 #' @export
 rb_loo <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
