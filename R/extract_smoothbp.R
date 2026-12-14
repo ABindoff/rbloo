@@ -199,7 +199,7 @@ rb_loo.smoothbp_fit <- function(fit, base_cut = 0.7, n_quad = NULL,
   }
   message("rb_loo: refitting ", length(idx), " flagged fold(s) exactly (one ",
           "smoothbp refit per fold) ...")
-  e_exact <- numeric(length(idx))
+  e_exact <- mcse <- numeric(length(idx))
   for (m in seq_along(idx)) {
     i <- idx[m]
     message("  refit ", m, "/", length(idx), " (leaving out observation ", i, ")")
@@ -216,9 +216,10 @@ rb_loo.smoothbp_fit <- function(fit, base_cut = 0.7, n_quad = NULL,
       sigu <- as.numeric(dmat[, "sigma_u"])
       stats::dnorm(y[i], mu, sqrt(sig^2 + sigu^2), log = TRUE)
     }
-    mx <- max(ll)
-    e_exact[m] <- mx + log(mean(exp(ll - mx)))
+    mx <- max(ll); w <- exp(ll - mx)
+    e_exact[m] <- mx + log(mean(w))
+    mcse[m] <- stats::sd(w) / (sqrt(length(w)) * mean(w))
   }
   loo_exact <- .rb_loo_substitute(out$loo_rb, idx, e_exact)
-  .rb_reloo_merge(out, loo_exact, idx)
+  .rb_reloo_merge(out, loo_exact, idx, mcse)
 }

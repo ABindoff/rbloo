@@ -1,0 +1,13 @@
+Compiling Stan program...
+Start sampling
+rb_loo  (poisson GLMM; N=236 obs, G=59 groups)
+  elpd_rb = -674.6 (MCSE 0.04)    elpd_full(PSIS) = -669.8
+  PSIS-LOO : #(k>0.7) = 4  (max 1.63)
+  RB-LOO   : #(k>0.7) = 0  (max 0.21)   <- fiber failures removed
+  quad check: no skewed conditionals (max skewness 0.327 <= 0.50)
+  refit_flag: none (all RB-LOO k <= 0.70) -> no refits needed
+
+=========== MCSE of elpd_rb on E-real (epilepsy, patient RE) ===========
+draws 3000 (4 chains), folds 236
+elpd_rb -674.586 nats; MCSE with covariance 0.038 nats; independent folds 0.054 nats
+per-chain elpd_rb: -674.512, -674.677, -674.544, -674.626; SD / sqrt(4) = 0.038 nats

@@ -103,7 +103,17 @@
 #' }
 #' The engine used is recorded in \code{meta$engine}.
 #'
-#' @return an object of class "rb_loo"
+#' @return an object of class "rb_loo". \code{estimates} holds
+#'   \code{elpd_rb}, \code{elpd_full} (PSIS-LOO) and \code{mcse_elpd_rb},
+#'   the Monte Carlo standard error of \code{elpd_rb} in nats. It is the
+#'   error from the finite set of posterior draws, not the sampling
+#'   uncertainty of the elpd across data sets. The folds share the draws,
+#'   so their Monte Carlo errors are correlated, and the MCSE keeps that
+#'   covariance: per draw, the first-order influences of that draw on every
+#'   fold's PSIS estimate are summed before squaring, and the result is
+#'   divided by the relative efficiency of the summed influences (Vehtari
+#'   and Bockting 2026). After \code{reloo = TRUE}, the refitted folds'
+#'   own Monte Carlo variance replaces their share.
 #' @export
 rb_loo <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
                    reloo = FALSE, quad = "adaptive", quad_check = TRUE, ...)
@@ -201,7 +211,8 @@ rb_loo.default <- function(fit, ...)
     pointwise           = data.frame(elpd_rb = rep(NA_real_, N), elpd_full = ek),
     diagnostics         = list(pareto_k = rep(NA_real_, N), pareto_k_full = kk),
     refit_flag          = kk > base_cut,
-    estimates           = c(elpd_rb = NA_real_, elpd_full = sum(ek)),
+    estimates           = c(elpd_rb = NA_real_, elpd_full = sum(ek),
+                            mcse_elpd_rb = NA_real_),
     loo_rb = NA, loo_full = lf,
     meta = list(family = fam, N = N, G = NA, base_cut = base_cut,
                 fallback = reason)
@@ -226,13 +237,50 @@ rb_loo.default <- function(fit, ...)
 # the draws as a single chain, which is correct for a genuinely single-chain
 # fit and is the honest default when a backend does not expose the layout.
 # ---------------------------------------------------------------------
-.rb_loo_of <- function(L, chain_id = NULL) {
+.rb_loo_of <- function(L, chain_id = NULL, save_psis = FALSE) {
   S <- nrow(L); N <- ncol(L)
   cid <- if (is.null(chain_id) || length(chain_id) != S) rep(1L, S)
          else as.integer(chain_id)
   reff <- tryCatch(loo::relative_eff(exp(L), chain_id = cid),
                    error = function(e) rep(1, N))
-  suppressWarnings(loo::loo(L, r_eff = reff))
+  suppressWarnings(loo::loo(L, r_eff = reff, save_psis = save_psis))
+}
+
+# ---------------------------------------------------------------------
+# Monte Carlo standard error of the total elpd_rb (Vehtari & Bockting 2026,
+# eq. 2). Each fold's PSIS estimate is log p^_i, p^_i = SUM_s w~_{i,s} p_{i,s}
+# with w~ the normalised smoothed weights and p_{i,s} = exp(L[s, i]). To
+# first order its error is SUM_s psi_{i,s}, psi_{i,s} = w~_{i,s}
+# (p_{i,s} / p^_i - 1), so the total's error is SUM_s Psi_s with
+# Psi_s = SUM_i psi_{i,s}. The folds share the draws, so their errors are
+# correlated, and summing the influences over folds before squaring keeps
+# that covariance (summing per-fold variances would drop it):
+#   MCSE^2 = SUM_s Psi_s^2 / r,
+# r the relative efficiency ESS(Psi) / S of the chain-major draws.
+# .rb_mcse_parts keeps Psi and the influences of the flagged folds, so that
+# an exact refit of those folds (reloo) can remove them and add the refit's
+# own Monte Carlo variance.
+# ---------------------------------------------------------------------
+.rb_mcse_parts <- function(L, lo, chain_id, flagged) {
+  w <- stats::weights(lo$psis_object, log = FALSE, normalize = TRUE)   # S x N
+  psi <- w * (exp(sweep(L, 2, lo$pointwise[, "elpd_loo"])) - 1)
+  psi[!is.finite(psi)] <- 0
+  idx <- which(flagged)
+  list(Psi = rowSums(psi), psi_flagged = psi[, idx, drop = FALSE],
+       flagged = idx, chain_id = chain_id)
+}
+
+.rb_mcse <- function(parts, drop = integer(0), extra_var = 0) {
+  Psi <- parts$Psi
+  k <- match(drop, parts$flagged)
+  if (length(k)) Psi <- Psi - rowSums(parts$psi_flagged[, k, drop = FALSE])
+  S <- length(Psi)
+  nch <- if (is.null(parts$chain_id)) 1L else length(unique(parts$chain_id))
+  r <- tryCatch(suppressWarnings(
+         posterior::ess_basic(matrix(Psi, S %/% nch, nch))) / S,
+       error = function(e) NA_real_)
+  if (!is.finite(r) || r <= 0) r <- 1
+  sqrt(sum(Psi^2) / r + extra_var)
 }
 
 # Build chain ids for draws stacked chain-major (all of chain 1, then chain
@@ -315,7 +363,9 @@ rb_loo.default <- function(fit, ...)
     }
   }
 
-  lf <- loo_of(Lf); lr <- loo_of(Lrb)
+  lf <- loo_of(Lf); lr <- .rb_loo_of(Lrb, chain_id, save_psis = TRUE)
+  mc <- .rb_mcse_parts(Lrb, lr, chain_id, lr$diagnostics$pareto_k > base_cut)
+  lr$psis_object <- NULL
   k_full <- lf$diagnostics$pareto_k; e_full <- lf$pointwise[,"elpd_loo"]
   k_base <- lr$diagnostics$pareto_k; e_rb   <- lr$pointwise[,"elpd_loo"]
   engine_check <- if (!is.null(Lrb_h))
@@ -335,9 +385,10 @@ rb_loo.default <- function(fit, ...)
     pointwise           = data.frame(elpd_rb=e_rb, elpd_full=e_full),
     diagnostics         = list(pareto_k=k_base, pareto_k_full=k_full),
     refit_flag          = (k_base > base_cut),
-    estimates           = c(elpd_rb=sum(e_rb), elpd_full=sum(e_full)),
+    estimates           = c(elpd_rb=sum(e_rb), elpd_full=sum(e_full),
+                            mcse_elpd_rb=.rb_mcse(mc)),
     loo_rb=lr, loo_full=lf,
-    meta = list(family=family, N=N, G=G, base_cut=base_cut, engine=engine,
+    meta = list(family=family, N=N, G=G, base_cut=base_cut, engine=engine, mcse=mc,
                 engine_check=engine_check, quad_check=quad_chk)
   ), class="rb_loo")
 }
@@ -583,7 +634,9 @@ rb_loo.default <- function(fit, ...)
     }
   }
 
-  lf <- loo_of(Lf); lr <- loo_of(Lrb)
+  lf <- loo_of(Lf); lr <- .rb_loo_of(Lrb, chain_id, save_psis = TRUE)
+  mc <- .rb_mcse_parts(Lrb, lr, chain_id, lr$diagnostics$pareto_k > base_cut)
+  lr$psis_object <- NULL
   k_full <- lf$diagnostics$pareto_k; e_full <- lf$pointwise[,"elpd_loo"]
   k_base <- lr$diagnostics$pareto_k; e_rb   <- lr$pointwise[,"elpd_loo"]
 
@@ -608,9 +661,10 @@ rb_loo.default <- function(fit, ...)
     pointwise           = data.frame(elpd_rb=e_rb, elpd_full=e_full),
     diagnostics         = list(pareto_k=k_base, pareto_k_full=k_full),
     refit_flag          = (k_base > base_cut),
-    estimates           = c(elpd_rb=sum(e_rb), elpd_full=sum(e_full)),
+    estimates           = c(elpd_rb=sum(e_rb), elpd_full=sum(e_full),
+                            mcse_elpd_rb=.rb_mcse(mc)),
     loo_rb=lr, loo_full=lf,
-    meta = list(family="gaussian", N=N, G=G, base_cut=base_cut, p_re=p)
+    meta = list(family="gaussian", N=N, G=G, base_cut=base_cut, p_re=p, mcse=mc)
   ), class="rb_loo")
 }
 
@@ -678,7 +732,9 @@ rb_loo.default <- function(fit, ...)
     }
   }
 
-  lf <- loo_of(Lf); lr <- loo_of(Lrb)
+  lf <- loo_of(Lf); lr <- .rb_loo_of(Lrb, chain_id, save_psis = TRUE)
+  mc <- .rb_mcse_parts(Lrb, lr, chain_id, lr$diagnostics$pareto_k > base_cut)
+  lr$psis_object <- NULL
   k_full <- lf$diagnostics$pareto_k; e_full <- lf$pointwise[,"elpd_loo"]
   k_base <- lr$diagnostics$pareto_k; e_rb   <- lr$pointwise[,"elpd_loo"]
 
@@ -700,9 +756,10 @@ rb_loo.default <- function(fit, ...)
     pointwise           = data.frame(elpd_rb=e_rb, elpd_full=e_full),
     diagnostics         = list(pareto_k=k_base, pareto_k_full=k_full),
     refit_flag          = (k_base > base_cut),
-    estimates           = c(elpd_rb=sum(e_rb), elpd_full=sum(e_full)),
+    estimates           = c(elpd_rb=sum(e_rb), elpd_full=sum(e_full),
+                            mcse_elpd_rb=.rb_mcse(mc)),
     loo_rb=lr, loo_full=lf,
-    meta = list(family=family, N=N, G=G, base_cut=base_cut, p_re=p,
+    meta = list(family=family, N=N, G=G, base_cut=base_cut, p_re=p, mcse=mc,
                 quad_check=quad_chk)
   ), class="rb_loo")
 }
@@ -804,13 +861,18 @@ rb_loo.default <- function(fit, ...)
 # brms::reloo() does for a group the refit has lost. The exact values are
 # substituted pointwise, pareto_k set to 0 and the fold flags cleared.
 # ---------------------------------------------------------------------
-.rb_reloo_merge <- function(out, loo_exact, idx) {
+.rb_reloo_merge <- function(out, loo_exact, idx, mcse = rep(NA_real_, length(idx))) {
   out$pointwise$elpd_rb[idx]    <- loo_exact$pointwise[idx, "elpd_loo"]
   out$estimates["elpd_rb"]      <- sum(out$pointwise$elpd_rb)
   out$diagnostics$pareto_k[idx] <- loo_exact$diagnostics$pareto_k[idx]
   out$refit_flag[idx]           <- FALSE
   out$loo_rb                    <- loo_exact
   out$meta$reloo_obs            <- idx
+  # the refits use their own draws: their folds leave the shared-draw MCSE
+  # and add their own variance (independent of the main draws and each other)
+  if (!is.null(out$meta$mcse))
+    out$estimates["mcse_elpd_rb"] <- .rb_mcse(out$meta$mcse, drop = idx,
+                                              extra_var = sum(mcse^2))
   out
 }
 
@@ -838,7 +900,7 @@ rb_loo.default <- function(fit, ...)
   message("rb_loo: refitting ", length(idx), " flagged fold(s) exactly (one ",
           "Stan refit per fold) ...")
   ex <- .rb_exact_loo_brms(fit, idx)
-  .rb_reloo_merge(out, .rb_loo_substitute(out$loo_rb, idx, ex$elpd), idx)
+  .rb_reloo_merge(out, .rb_loo_substitute(out$loo_rb, idx, ex$elpd), idx, ex$mcse)
 }
 
 # per-family conditional log-likelihood on a matrix of linear predictors
@@ -877,8 +939,11 @@ print.rb_loo <- function(x, ...) {
               if (is.null(m$model)) paste(m$family, "GLMM")
               else sprintf("%s, %s", m$model, m$family),
               fG(m$N), fG(m$G)))
-  cat(sprintf("  elpd_rb = %s    elpd_full(PSIS) = %s\n",
-              fnum(x$estimates["elpd_rb"]), fnum(x$estimates["elpd_full"])))
+  mc <- x$estimates["mcse_elpd_rb"]
+  cat(sprintf("  elpd_rb = %s%s    elpd_full(PSIS) = %s\n",
+              fnum(x$estimates["elpd_rb"]),
+              if (!is.na(mc) && is.finite(mc)) sprintf(" (MCSE %.2f)", mc) else "",
+              fnum(x$estimates["elpd_full"])))
   cat(sprintf("  PSIS-LOO : #(k>0.7) = %d  (max %s)\n", n_gt(kf, 0.7), fk(safemax(kf))))
   cat(sprintf("  RB-LOO   : #(k>0.7) = %d  (max %s)   <- fiber failures removed\n",
               n_gt(kb, 0.7), fk(safemax(kb))))

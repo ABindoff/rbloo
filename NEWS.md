@@ -11,6 +11,16 @@
   environment variable `RBLOO_ENGINE` sets the default when the option is
   unset. hcond is a suggested package; the default needs nothing new.
 * `rb_loo()` records the engine used in `meta$engine`.
+* `estimates["mcse_elpd_rb"]`: the Monte Carlo standard error of the
+  total elpd_rb, in nats, also printed beside elpd_rb. The folds share the
+  posterior draws, so their Monte Carlo errors are correlated; the MCSE sums
+  each draw's first-order influence over folds before squaring, which keeps
+  that covariance, and divides by the relative efficiency of the summed
+  influences (Vehtari & Bockting 2026, eq. 2). After `reloo = TRUE` the
+  refitted folds' own Monte Carlo variance replaces their share. On E-real
+  it is 0.038 nats, against 0.054 if the folds were treated as independent,
+  and the spread of elpd_rb over the 4 chains (SD / 2) is also 0.038
+  (`analysis/mcse_ereal.R`).
 * New argument `quad_check = TRUE`: a quadrature self-check for the scalar
   random intercept on Bernoulli, binomial and Poisson models. A
   Gauss-Hermite rule centred at the mode is exact for a Gaussian

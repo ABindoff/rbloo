@@ -31,6 +31,7 @@ refit has lost the observation's group. The negative-binomial model in
 | Section E-M5 (linearisation boundary) | `bjlm_changepoint_rb.R` | printed; `bjlm_changepoint_rb.png` | PIT calibration, no LOO; outside the package's model class |
 | Quadrature accuracy, observation-level model (STATUS note in the paper) | `check_aghq_accuracy.R` | `check_aghq_accuracy.rds` | brms, hcond; also measures `quad_check` |
 | Quadrature check on E-real (NEWS) | `quad_check_ereal.R` | `quad_check_ereal.rds` | brms, hcond |
+| MCSE of elpd_rb on E-real (NEWS) | `mcse_ereal.R` | `mcse_ereal.rds` | brms |
 | Quadrature check on random-slope fits (NEWS) | `quad_check_mv.R` | `quad_check_mv.rds` | brms; about 60 min |
 
 Order constraints: `rb_loo.R` before `p3_base_leverage.R`;

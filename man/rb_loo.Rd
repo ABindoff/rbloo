@@ -79,7 +79,17 @@ FALSE restores the behaviour of rbloo 0.2.0. Not applied to
 \item{...}{passed to methods; currently unused.}
 }
 \value{
-an object of class "rb_loo"
+an object of class "rb_loo". \code{estimates} holds
+\code{elpd_rb}, \code{elpd_full} (PSIS-LOO) and \code{mcse_elpd_rb},
+the Monte Carlo standard error of \code{elpd_rb} in nats. It is the
+error from the finite set of posterior draws, not the sampling
+uncertainty of the elpd across data sets. The folds share the draws,
+so their Monte Carlo errors are correlated, and the MCSE keeps that
+covariance: per draw, the first-order influences of that draw on every
+fold's PSIS estimate are summed before squaring, and the result is
+divided by the relative efficiency of the summed influences (Vehtari
+and Bockting 2026). After \code{reloo = TRUE}, the refitted folds'
+own Monte Carlo variance replaces their share.
 }
 \description{
 Rao-Blackwellised LOO
