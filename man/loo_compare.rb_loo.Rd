@@ -14,7 +14,15 @@
 \value{
 a \code{compare.loo} matrix, as returned by
 \code{loo::loo_compare()}: models ordered best-first, with
-\code{elpd_diff} and \code{se_diff} in the leading columns.
+\code{elpd_diff} (difference in RB elpd from the best model, nats; 0
+for the best) and \code{se_diff} (its standard error over
+observations) in the leading columns, then whatever further columns
+the installed version of \code{loo::loo_compare()} returns (recent
+versions add a probability that the model is worse and a diagnostic
+note on the difference, then each model's \code{loo_rb} estimates).
+Models are labelled by the calling expressions. If every model is a PSIS fallback, the matrix
+compares the conditional PSIS-LOO (\code{loo_full}) instead, with a
+warning.
 }
 \description{
 Compares two or more \code{\link{rb_loo}} results on their
@@ -28,4 +36,8 @@ fallback, the comparison demotes to the conditional PSIS-LOO
 also draw a warning, since the elpd difference may rest on exactly
 those folds; run \code{rb_loo(fit, reloo = TRUE)} first to replace them
 with exact refits.
+}
+\examples{
+rb <- readRDS(system.file("extdata", "epilepsy_rb.rds", package = "rbloo"))
+loo_compare(rb$rb1, rb$rb2)
 }

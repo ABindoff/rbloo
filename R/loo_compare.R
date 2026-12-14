@@ -43,7 +43,18 @@ loo::loo_compare
 #' @param ... further \code{rb_loo} objects (at least one).
 #' @return a \code{compare.loo} matrix, as returned by
 #'   \code{loo::loo_compare()}: models ordered best-first, with
-#'   \code{elpd_diff} and \code{se_diff} in the leading columns.
+#'   \code{elpd_diff} (difference in RB elpd from the best model, nats; 0
+#'   for the best) and \code{se_diff} (its standard error over
+#'   observations) in the leading columns, then whatever further columns
+#'   the installed version of \code{loo::loo_compare()} returns (recent
+#'   versions add a probability that the model is worse and a diagnostic
+#'   note on the difference, then each model's \code{loo_rb} estimates).
+#'   Models are labelled by the calling expressions. If every model is a PSIS fallback, the matrix
+#'   compares the conditional PSIS-LOO (\code{loo_full}) instead, with a
+#'   warning.
+#' @examples
+#' rb <- readRDS(system.file("extdata", "epilepsy_rb.rds", package = "rbloo"))
+#' loo_compare(rb$rb1, rb$rb2)
 #' @exportS3Method loo::loo_compare
 loo_compare.rb_loo <- function(x, ...) {
   objs <- c(list(x), list(...))

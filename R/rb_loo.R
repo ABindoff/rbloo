@@ -27,6 +27,15 @@
 
 #' Rao-Blackwellised LOO
 #'
+#' Leave-one-out cross-validation for a multilevel model in which, for each
+#' posterior draw of the population-level parameters, the held-out
+#' observation's random effects are integrated out (exactly for Gaussian
+#' models, by adaptive Gauss-Hermite quadrature for Bernoulli, binomial and
+#' Poisson models) and only the population-level parameters are
+#' importance-weighted by PSIS. The target is the marginal (integrated over
+#' the random effect) leave-one-out predictive. Models outside the supported
+#' scope warn and fall back to plain PSIS-LOO.
+#'
 #' @param fit a fitted model (brmsfit; stanreg and smoothbp_fit via the shared
 #'   extractors)
 #' @param base_cut Pareto-k threshold above which a fold is flagged for refit
@@ -53,7 +62,8 @@
 #'   the held-out observation's random effect is integrated exactly on each
 #'   refit draw (closed form, or adaptive quadrature), where
 #'   \code{brms::reloo()} would sample it from its prior whenever the
-#'   refit has lost the observation's group;
+#'   refit has lost the observation's group (the integrated brute-force
+#'   design recommended by Vehtari and Bockting 2026);
 #'   smoothbp fits refit via \code{update.smoothbp_fit()} (needs a smoothbp
 #'   version providing it; spike-and-slab fits are not supported). Each fold
 #'   costs a full refit, so run \code{rb_loo(fit)} first if you want to see
@@ -103,17 +113,92 @@
 #' }
 #' The engine used is recorded in \code{meta$engine}.
 #'
-#' @return an object of class "rb_loo". \code{estimates} holds
-#'   \code{elpd_rb}, \code{elpd_full} (PSIS-LOO) and \code{mcse_elpd_rb},
-#'   the Monte Carlo standard error of \code{elpd_rb} in nats. It is the
-#'   error from the finite set of posterior draws, not the sampling
-#'   uncertainty of the elpd across data sets. The folds share the draws,
-#'   so their Monte Carlo errors are correlated, and the MCSE keeps that
-#'   covariance: per draw, the first-order influences of that draw on every
-#'   fold's PSIS estimate are summed before squaring, and the result is
-#'   divided by the relative efficiency of the summed influences (Vehtari
-#'   and Bockting 2026). After \code{reloo = TRUE}, the refitted folds'
-#'   own Monte Carlo variance replaces their share.
+#' @return An object of class \code{"rb_loo"}, a list with elements
+#'   (N is the number of observations; elpd values are in nats):
+#' \describe{
+#'   \item{\code{pooling_factor}}{length N: the Gelman-Pardoe pooling
+#'     factor of each observation's group, between 0 and 1, computed a priori at
+#'     the posterior-mean hyperparameters (1 = fully pooled).}
+#'   \item{\code{structural_leverage}}{length N: each observation's share of
+#'     its group's own information; within a group these sum to one minus
+#'     the pooling factor.}
+#'   \item{\code{pointwise}}{data frame with N rows: \code{elpd_rb}, the
+#'     RB-LOO pointwise elpd, and \code{elpd_full}, the PSIS-LOO pointwise
+#'     elpd of the conditional log-likelihood.}
+#'   \item{\code{diagnostics}}{list: \code{pareto_k}, the RB-LOO Pareto-k
+#'     (length N), and \code{pareto_k_full}, the PSIS-LOO Pareto-k.}
+#'   \item{\code{refit_flag}}{logical, length N: RB-LOO Pareto-k above
+#'     \code{base_cut}, the folds that \code{reloo = TRUE} refits.}
+#'   \item{\code{estimates}}{named numeric: \code{elpd_rb} and
+#'     \code{elpd_full}, the totals, and \code{mcse_elpd_rb}, the Monte
+#'     Carlo standard error of \code{elpd_rb}. The MCSE is the error from
+#'     the finite set of posterior draws, not the sampling uncertainty of
+#'     the elpd across data sets. The folds share the draws, so their Monte
+#'     Carlo errors are correlated, and the MCSE keeps that covariance: per
+#'     draw, the first-order influences of that draw on every fold's PSIS
+#'     estimate are summed before squaring, and the result is divided by the
+#'     relative efficiency of the summed influences (Vehtari and Bockting
+#'     2026). After \code{reloo = TRUE}, the refitted folds' own Monte Carlo
+#'     variance replaces their share.}
+#'   \item{\code{loo_rb}, \code{loo_full}}{the \code{"psis_loo"} objects
+#'     from \code{loo::loo()} for RB-LOO and PSIS-LOO; \code{loo_compare()}
+#'     uses \code{loo_rb}.}
+#'   \item{\code{meta}}{list: \code{family}, \code{N}, \code{G} (number
+#'     of groups), \code{base_cut}; \code{p_re}, the number of random
+#'     effects per group, when there is more than one or it is not an
+#'     intercept; \code{engine} and \code{engine_check} (see Options);
+#'     \code{quad_check}, the quadrature check (\code{NULL} if it was not
+#'     run): \code{cutoff}, \code{method}, \code{max_skewness},
+#'     \code{groups_checked}, \code{folds_recomputed},
+#'     \code{folds_changed}, \code{max_abs_change},
+#'     \code{total_abs_change}, \code{net_change} (nats) and
+#'     \code{residual} (estimated remaining error of the worst fold, nats);
+#'     \code{mcse}, internal quantities for the MCSE; \code{model}, for
+#'     smoothbp and mcp fits; \code{reloo_obs}, the refitted observations;
+#'     and \code{fallback}, the reason, when RB-LOO was not applied. A
+#'     fallback has \code{NA} in every RB field.}
+#' }
+#' @references
+#' Bindoff, A. D. (2026). The pooling factor predicts cross-validation
+#' reliability: a closed-form triage and Rao-Blackwellised cure for
+#' hierarchical LOO. \doi{10.48550/arXiv.2607.18836}.
+#'
+#' Gelman, A. and Pardoe, I. (2006). Bayesian measures of explained
+#' variance and pooling in multilevel (hierarchical) models.
+#' \emph{Technometrics}, 48, 241--251. \doi{10.1198/004017005000000517}.
+#'
+#' Naylor, J. C. and Smith, A. F. M. (1982). Applications of a method for
+#' the efficient computation of posterior distributions. \emph{Journal of
+#' the Royal Statistical Society C}, 31, 214--225. \doi{10.2307/2347995}.
+#'
+#' Vehtari, A. and Bockting, F. (2026). When can we trust Bayesian
+#' cross-validation computation? Diagnostics and new methods.
+#' \doi{10.48550/arXiv.2611.41286}.
+#'
+#' Vehtari, A., Gelman, A. and Gabry, J. (2017). Practical Bayesian model
+#' evaluation using leave-one-out cross-validation and WAIC.
+#' \emph{Statistics and Computing}, 27, 1413--1432.
+#' \doi{10.1007/s11222-016-9696-4}.
+#' @examples
+#' # Precomputed results for two Poisson models of the brms epilepsy data
+#' # (see vignette("rbloo")):
+#' rb <- readRDS(system.file("extdata", "epilepsy_rb.rds", package = "rbloo"))
+#' rb$rb1
+#' rb$rb1$estimates
+#' # folds PSIS-LOO flags, and their RB-LOO Pareto-k
+#' flag <- rb$rb1$diagnostics$pareto_k_full > 0.7
+#' rb$rb1$diagnostics$pareto_k[flag]
+#'
+#' \donttest{
+#' if (requireNamespace("brms", quietly = TRUE)) {
+#'   epilepsy <- brms::epilepsy
+#'   epilepsy$zBase <- as.numeric(scale(log(epilepsy$Base)))
+#'   fit <- brms::brm(count ~ zBase * Trt + (1 | patient), data = epilepsy,
+#'                    family = poisson(), chains = 2, iter = 1000,
+#'                    refresh = 0, save_pars = brms::save_pars(all = TRUE))
+#'   rb_loo(fit)
+#' }
+#' }
 #' @export
 rb_loo <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
                    reloo = FALSE, quad = "adaptive", quad_check = TRUE, ...)

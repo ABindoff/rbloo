@@ -9,3 +9,9 @@
 ^\.claude$
 ^PLAN_.*\.md$
 ^analysis_engine_check$
+^vignettes/.*\.Rmd\.orig$
+^vignettes/precompute\.R$
+^cran-comments\.md$
+^CRAN-SUBMISSION$
+^.*\.Rcheck$
+^rbloo_.*\.tar\.gz$

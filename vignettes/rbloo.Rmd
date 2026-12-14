@@ -1,0 +1,185 @@
+---
+title: "Leave-one-out cross-validation for multilevel models with rbloo"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Leave-one-out cross-validation for multilevel models with rbloo}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<!-- This file is precomputed: edit rbloo.Rmd.orig and run
+     vignettes/precompute.R, which fits the models and writes rbloo.Rmd. -->
+
+
+
+PSIS-LOO (`loo::loo()`) estimates leave-one-out predictive accuracy from a
+single model fit by reweighting its posterior draws. In multilevel models it
+often fails on observations from small groups: leaving one out changes that
+group's random effect a lot, the importance weights become unstable, and the
+Pareto-k diagnostic exceeds 0.7. The usual remedy is to refit the model
+without each such observation.
+
+**rbloo** avoids most of those refits. For each posterior draw of the
+population-level parameters it integrates the held-out observation's random
+effect out exactly (Gaussian models) or by adaptive quadrature (Bernoulli,
+binomial and Poisson models), and only the population-level parameters are
+importance-weighted. This is Rao-Blackwellised LOO (RB-LOO). It targets the
+predictive for a new observation from the same group with that group's random
+effect integrated over its posterior, the *marginal* predictive. Plain PSIS-LOO
+on `log_lik()` targets the *conditional* one, so the two elpd values differ by
+design.
+
+## A Poisson model for seizure counts
+
+The `epilepsy` data in **brms** has four seizure counts for each of 59
+patients. The model has a random intercept per patient. `save_pars(all = TRUE)`
+keeps the random-effect draws, which `rb_loo()` needs.
+
+
+``` r
+library(brms)
+library(rbloo)
+epilepsy$zBase <- as.numeric(scale(log(epilepsy$Base)))
+epilepsy$zAge  <- as.numeric(scale(log(epilepsy$Age)))
+
+fit1 <- brm(count ~ zBase * Trt + zAge + (1 | patient), data = epilepsy,
+            family = poisson(), chains = 4, iter = 1500, seed = 7,
+            refresh = 0, save_pars = save_pars(all = TRUE),
+            control = list(adapt_delta = 0.95))
+```
+
+
+``` r
+rb1 <- rb_loo(fit1)
+rb1
+#> rb_loo  (poisson GLMM; N=236 obs, G=59 groups)
+#>   elpd_rb = -674.6 (MCSE 0.04)    elpd_full(PSIS) = -669.8
+#>   PSIS-LOO : #(k>0.7) = 4  (max 1.63)
+#>   RB-LOO   : #(k>0.7) = 0  (max 0.21)   <- fiber failures removed
+#>   quad check: no skewed conditionals (max skewness 0.327 <= 0.50)
+#>   refit_flag: none (all RB-LOO k <= 0.70) -> no refits needed
+```
+
+PSIS-LOO flags four of the 236 observations (k > 0.7). After the patient
+effect is integrated out none is flagged, so no refits are needed. The MCSE
+beside `elpd_rb` is its Monte Carlo standard error in nats: the error from
+using a finite number of posterior draws, not the uncertainty from having a
+finite data set.
+
+## Which folds fail, and why
+
+Each observation also gets two diagnostics that need no importance weights.
+The **pooling factor** of its group, between 0 and 1, says how far the group's
+random effect is pulled towards the population mean: near 1 the effect is
+mostly prior, near 0 mostly the group's own data. The **structural leverage**
+of the observation is its share of the group's own data; the leverages in a
+group sum to one minus the pooling factor. A high-leverage observation in a
+weakly pooled group is the one whose removal moves its random effect most,
+and so the one PSIS-LOO handles worst.
+
+
+``` r
+summary(rb1$pooling_factor)
+#>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+#> 0.01096 0.07922 0.16786 0.16808 0.22237 0.48398
+flag <- which(rb1$diagnostics$pareto_k_full > 0.7)
+data.frame(obs = flag,
+           pooling_factor = round(rb1$pooling_factor[flag], 3),
+           structural_leverage = round(rb1$structural_leverage[flag], 3),
+           k_psis = round(rb1$diagnostics$pareto_k_full[flag], 2),
+           k_rb = round(rb1$diagnostics$pareto_k[flag], 2))
+#>   obs pooling_factor structural_leverage k_psis  k_rb
+#> 1   8          0.035               0.241   0.87 -0.04
+#> 2  45          0.079               0.230   0.82 -0.13
+#> 3  98          0.102               0.224   0.99  0.00
+#> 4 143          0.023               0.244   1.63  0.15
+```
+
+
+``` r
+plot(rb1$diagnostics$pareto_k_full, rb1$diagnostics$pareto_k,
+     col = grey(1 - pmin(1, rb1$structural_leverage / 0.5)), pch = 19,
+     xlab = "Pareto-k, PSIS-LOO", ylab = "Pareto-k, RB-LOO")
+abline(h = 0.7, v = 0.7, lty = 2)
+```
+
+![Pareto-k for every observation, PSIS-LOO against RB-LOO. The dashed lines mark 0.7.](rbloo-kplot-1.png)
+
+Darker points have higher structural leverage. They are the ones PSIS-LOO
+struggles with, and RB-LOO brings all of them below 0.7.
+
+## Comparing models
+
+`loo_compare()` works on `rb_loo` results as it does on `loo` results. It
+refuses to mix an RB result with a plain PSIS-LOO one, because they target
+different predictives.
+
+
+``` r
+fit2 <- update(fit1, formula. = ~ . - zBase:Trt, refresh = 0, seed = 7)
+rb2 <- rb_loo(fit2)
+loo_compare(rb1, rb2)
+#>  model elpd_diff se_diff p_worse       diag_diff diag_elpd
+#>    rb2       0.0     0.0      NA                          
+#>    rb1      -0.2     0.8    0.57 |elpd_diff| < 4
+```
+
+## Folds that are still flagged
+
+If some folds still have RB-LOO k > 0.7, `rb_loo(fit, reloo = TRUE)` refits
+the model once for each of them and substitutes the exact leave-one-out elpd.
+On each refit draw the held-out observation's random effect is again
+integrated rather than sampled from its prior, the design that Vehtari and
+Bockting (2026) recommend for brute-force LOO. Here no fold is flagged, so it
+would have nothing to do:
+
+
+``` r
+rb1 <- rb_loo(fit1, reloo = TRUE)
+```
+
+## The quadrature check
+
+For non-Gaussian models the integral over the random effect is computed by
+Gauss-Hermite quadrature at each draw's conditional mode. The rule is exact
+when that conditional is Gaussian, and its error grows with the conditional's
+skewness, for example for a few zero counts under a diffuse random effect.
+That error does not show in the Pareto-k diagnostics, so `rb_loo()` measures
+the skewness of every group and recomputes the folds of strongly skewed groups
+with a more accurate rule. The `quad check` line above says that no patient's
+conditional was skewed enough to need it. The details are in
+`rb1$meta$quad_check`:
+
+
+``` r
+str(rb1$meta$quad_check[c("cutoff", "max_skewness", "groups_checked")])
+#> List of 3
+#>  $ cutoff        : num 0.5
+#>  $ max_skewness  : num 0.327
+#>  $ groups_checked: int 0
+```
+
+## Supported models
+
+RB-LOO applies to models with one grouping factor in the Gaussian, Bernoulli,
+binomial and Poisson families with their default links, and to random slopes
+as well as intercepts (up to three random effects per group for the
+non-Gaussian families). For anything else `rb_loo()` warns and returns plain
+PSIS-LOO, clearly marked as such. See `?rb_loo` and the package README for the
+full list.
+
+## References
+
+Bindoff, A. D. (2026). The pooling factor predicts cross-validation
+reliability: a closed-form triage and Rao-Blackwellised cure for hierarchical
+LOO. arXiv:2607.18836.
+
+Gelman, A. and Pardoe, I. (2006). Bayesian measures of explained variance and
+pooling in multilevel (hierarchical) models. *Technometrics*, 48, 241-251.
+
+Vehtari, A. and Bockting, F. (2026). When can we trust Bayesian
+cross-validation computation? Diagnostics and new methods. arXiv:2611.41286.
+
+Vehtari, A., Gelman, A. and Gabry, J. (2017). Practical Bayesian model
+evaluation using leave-one-out cross-validation and WAIC. *Statistics and
+Computing*, 27, 1413-1432.

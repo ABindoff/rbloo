@@ -6,7 +6,7 @@
 \alias{rbloo-package}
 \title{rbloo: Rao-Blackwellised Leave-One-Out for Hierarchical Models}
 \description{
-A closed-form, a-priori triage-and-cure for hierarchical cross-validation. The Gelman-Pardoe pooling factor and structural leverage (the fibr package) predict, before any importance weights are formed, which PSIS-LOO folds will be unreliable. Rao-Blackwellised LOO then marginalises the random-effect block -- analytically for the Gaussian case, by adaptive Gauss-Hermite quadrature for Bernoulli, binomial and Poisson GLMMs -- so the fiber-driven failures disappear at zero refit cost, matching exact refits. Residual folds are flagged for a genuine refit. Compatible with 'brms', 'rstanarm', 'smoothbp' and 'mcp' fits and the 'loo' ecosystem.
+A closed-form, a-priori triage-and-cure for hierarchical cross-validation (Bindoff 2026 \doi{10.48550/arXiv.2607.18836}). The pooling factor of Gelman and Pardoe (2006) \doi{10.1198/004017005000000517} and the structural leverage of the 'fibr' package predict, before any importance weights are formed, which folds of Pareto-smoothed importance-sampling leave-one-out cross-validation (PSIS-LOO; Vehtari, Gelman and Gabry 2017 \doi{10.1007/s11222-016-9696-4}) will be unreliable. Rao-Blackwellised LOO then marginalises the random-effect block, analytically for Gaussian models and by adaptive Gauss-Hermite quadrature for Bernoulli, binomial and Poisson models, so these failures disappear at no refit cost. Residual folds are flagged for an exact refit. Works with 'brms', 'rstanarm', 'smoothbp' and 'mcp' fits and the 'loo' package.
 }
 \seealso{
 Useful links:

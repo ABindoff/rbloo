@@ -1,5 +1,14 @@
-# rbloo (development version)
+# rbloo 0.3.0
 
+First CRAN release.
+
+* New vignette, `vignette("rbloo")`, on the brms epilepsy data: triage,
+  RB-LOO, model comparison, `reloo` and the quadrature check.
+* Examples in `?rb_loo` and `?loo_compare.rb_loo`, which run on
+  precomputed results shipped in `inst/extdata/epilepsy_rb.rds`.
+* `?rb_loo` documents every element of the returned object and gives
+  references.
+* Requires R >= 4.2.
 * New option `rbloo.engine` selects the engine for the scalar
   random-intercept quadrature (Bernoulli, binomial and Poisson models):
   `"r"` (default, unchanged) or `"rust"`, which uses the hcond package. Both
