@@ -17,8 +17,7 @@ RMSE vs exact refit on the 99 high-k folds: 15 nodes 0.0063, exact integral 0.00
 (0.2,0.5]  589926 2.25e-08 5.81e-09
 
 =========== quadrature self-check (quad_check = TRUE) ===========
-groups over the skewness cutoff 0.05: 236 of 236 (max skewness 0.298)
-pointwise elpd, max |corrected - exact|: R engine (Gauss-Hermite, 60 nodes) 4.26e-14, hcond 0.00e+00
+groups over the skewness cutoff 0.50: 0 of 236 (max skewness 0.298)
+pointwise elpd, max |corrected - exact|: R engine (Gauss-Hermite, 60 nodes) 2.13e-09, hcond 2.13e-09
 total elpd: R engine -651.628989   hcond -651.628989   exact -651.628989
-R engine: max |change| 2.13e-09, total 1.41e-07 nats; residual (4x vs 3x) 3.55e-15
-exit 0
+R engine: max |change| 0.00e+00, total 0.00e+00 nats; residual (4x vs 3x) NA

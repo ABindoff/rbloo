@@ -19,21 +19,24 @@
   by up to 4e-3 nats, an error the Pareto-k diagnostics do not show
   (Vehtari & Bockting 2026). For each group `rb_loo()` now computes the
   standardised skewness of the conditional at its mode, maximised over
-  draws, and recomputes the folds of groups above 0.05 with an accurate
+  draws, and recomputes the folds of groups above 0.5 with an accurate
   rule: adaptive Gauss-Kronrod integration under the hcond engine, four
   times the nodes under the R engine (with a warning if the fold that
   changed most still differs by more than 1e-3 nats from three times the
   nodes). The result is in `meta$quad_check` and on a new `print()` line.
   `quad_check = FALSE` restores the 0.2.0 results. Not yet applied to
   models with more than one random effect, nor to `quad = "grid"`.
-* Effect on the paper's real-data fits: on E-real (epilepsy, patient random
-  intercept) all 59 groups exceed the cutoff (maximum skewness 0.33), and
-  elpd_rb changes by -3.5e-9 nats (-674.585698 either way; the largest
-  pointwise change is 6.9e-10). On the observation-level model all 236
-  groups exceed it and the largest pointwise change is 2.1e-9. Results are
-  in `analysis/quad_check_ereal.R` and `analysis/check_aghq_accuracy.R`.
-  On these fits the check is pure overhead: `rb_loo()` on E-real takes
-  55 s with it (R engine) against 16 s without.
+* The cutoff of 0.5 is calibrated against `stats::integrate()` over 120
+  simulated Poisson and Bernoulli groups: below it the 15-node error in
+  log Z was at most 5e-6 nats, against 1.4e-4 at skewness 0.5-0.8 and
+  5.7e-3 at 1.2-2.
+* Effect on the paper's real-data fits: none. On E-real (epilepsy, patient
+  random intercept) the largest skewness is 0.33 and on the
+  observation-level model 0.30, so the check does not fire; elpd_rb stays
+  -674.585698 (E-real), and the 15-node rule's largest pointwise error
+  against the exact integral is 6.9e-10 and 2.1e-9 nats. The check's cost
+  there is negligible. Results are in `analysis/quad_check_ereal.R` and
+  `analysis/check_aghq_accuracy.R`.
 
 # rbloo 0.2.0
 

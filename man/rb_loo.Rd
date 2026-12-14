@@ -61,7 +61,7 @@ curvature to the power 1.5), maximised over draws. A Gauss-Hermite rule
 is exact for a Gaussian conditional, and its error grows with this
 skewness, typically for a few zero counts under a diffuse random
 effect; the error does not show in the Pareto-k diagnostics. The folds
-of groups with skewness above 0.05 are recomputed with an accurate
+of groups with skewness above 0.5 are recomputed with an accurate
 rule (the hcond engine: adaptive Gauss-Kronrod integration; the R
 engine: four times the nodes) and the accurate values are used. The
 result is recorded in \code{meta$quad_check}. With the R engine, a
