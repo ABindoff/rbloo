@@ -65,6 +65,19 @@
     stop("unsupported family in .ll_d: ", family))
 }
 
+# third derivative of the log-likelihood with respect to the linear
+# predictor, elementwise in eta. With the curvature, it gives the
+# standardised skewness of the conditional at its mode, |t3| / h^1.5, which
+# measures how far the conditional is from the Gaussian shape that a
+# Gauss-Hermite rule integrates exactly.
+.ll_d3 <- function(yv, eta, family, trials = NULL) {
+  switch(family,
+    bernoulli = { pr <- stats::plogis(eta); -pr * (1 - pr) * (1 - 2 * pr) },
+    binomial  = { pr <- stats::plogis(eta); -trials * pr * (1 - pr) * (1 - 2 * pr) },
+    poisson   = -exp(eta),
+    stop("unsupported family in .ll_d3: ", family))
+}
+
 .lse_rows <- function(A) {                     # row-wise log-sum-exp of a matrix
   mx <- apply(A, 1, max)
   mx[!is.finite(mx)] <- 0
@@ -75,7 +88,8 @@
 # Scalar random intercept, vectorised over the S base draws.
 #   yv (m), E (S x m) fixed predictor of the m included observations,
 #   sigu (S), u0 (S) Newton start. Returns the mode, the conditional SD at
-#   the mode, log Z (S) and, if keep = TRUE, the nodes and log integrand.
+#   the mode, the standardised skewness of the conditional at the mode,
+#   log Z (S) and, if keep = TRUE, the nodes and log integrand.
 # m = 0 is the empty set: the prior integrates to one, log Z = 0.
 # ---------------------------------------------------------------------
 .agq1 <- function(yv, E, sigu, family, trials, rule, u0 = NULL, keep = FALSE) {
@@ -113,11 +127,13 @@
   }
   h <- grad_hess(u)$h
   sd <- 1 / sqrt(h)
+  t3 <- 0
+  for (o in seq_len(m)) t3 <- t3 + .ll_d3(yv[o], E[, o] + u, family, tr[[o]])
   U <- u + outer(sd, rule$z)                     # S x K nodes
   lq <- stats::dnorm(U, 0, sigu, log = TRUE)
   for (o in seq_len(m)) lq <- lq + .llk(yv[o], E[, o] + U, family, tr[[o]])
   logZ <- log(sd) + .lse_rows(sweep(lq, 2, rule$lw, "+"))
-  out <- list(logZ = logZ, mode = u, sd = sd)
+  out <- list(logZ = logZ, mode = u, sd = sd, skew = abs(t3) * sd^3)
   if (keep) { out$U <- U; out$lq <- lq }
   out
 }
@@ -194,12 +210,14 @@
 
 # ---------------------------------------------------------------------
 # RB-LOO log predictive for every fold of one group, scalar intercept,
-# all S draws. Returns an S x n_j matrix.
+# all S draws. Returns an S x n_j matrix, with attribute "skew": the
+# largest standardised skewness of the group's conditional over draws.
 # ---------------------------------------------------------------------
 .rb_group_agq1 <- function(yj, Ej, sigu, family, trj, rule) {
   nj <- length(yj); S <- length(sigu)
   full <- .agq1(yj, Ej, sigu, family, trj, rule, keep = TRUE)
   out <- matrix(0, S, nj)
+  attr(out, "skew") <- max(full$skew)
   if (nj == 1L) { out[, 1] <- full$logZ; return(out) }   # Z_{j\i} = prior = 1
   base <- sweep(full$lq, 2, rule$lw, "+")
   for (ii in seq_len(nj)) {

@@ -19,9 +19,12 @@ sim_engine_inputs <- function(family, seed) {
        mubar = rep(0.25, N))
 }
 
-run_engine <- function(engine, d, family) {
+# quad_check = FALSE: these tests compare the engines' shared Gauss-Hermite
+# rule; the check substitutes different accurate rules (test-quad-check.R).
+run_engine <- function(engine, d, family, quad_check = FALSE) {
   old <- options(rbloo.engine = engine); on.exit(options(old))
-  .rb_engine(d$Lf, d$y, d$gidx, d$etaF, d$sigu, family, trials = d$trials, mubar = d$mubar)
+  .rb_engine(d$Lf, d$y, d$gidx, d$etaF, d$sigu, family, trials = d$trials,
+             mubar = d$mubar, quad_check = quad_check)
 }
 
 test_that("hcond engine reproduces the R engine for every non-Gaussian family", {

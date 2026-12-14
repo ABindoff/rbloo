@@ -11,6 +11,7 @@ rb_loo(
   quad_range = 6,
   reloo = FALSE,
   quad = "adaptive",
+  quad_check = TRUE,
   ...
 )
 }
@@ -51,6 +52,23 @@ conditional mode, so accuracy holds when a group's data dominate its
 prior. \code{"grid"} uses the fixed prior-scaled grid of rbloo 0.1.0,
 which under-resolves large or data-dominated groups; it is kept for
 reproducing earlier results.}
+
+\item{quad_check}{logical. If TRUE (default), checks the quadrature for a
+scalar random intercept on a non-Gaussian family. For each group it
+computes the standardised skewness of the random effect's conditional
+at its mode (third derivative of the log integrand divided by its
+curvature to the power 1.5), maximised over draws. A Gauss-Hermite rule
+is exact for a Gaussian conditional, and its error grows with this
+skewness, typically for a few zero counts under a diffuse random
+effect; the error does not show in the Pareto-k diagnostics. The folds
+of groups with skewness above 0.05 are recomputed with an accurate
+rule (the hcond engine: adaptive Gauss-Kronrod integration; the R
+engine: four times the nodes) and the accurate values are used. The
+result is recorded in \code{meta$quad_check}. With the R engine, a
+warning is raised if the fold that changed most still differs by more
+than 1e-3 nats from a rule with three times the nodes. FALSE restores
+the behaviour of rbloo 0.2.0. Not yet applied to models with more than
+one random effect, nor to \code{quad = "grid"}.}
 
 \item{...}{passed to methods; currently unused.}
 }

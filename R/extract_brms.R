@@ -51,8 +51,9 @@
 
 #' @export
 rb_loo.brmsfit <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
-                           reloo = FALSE, quad = "adaptive", ...) {
-  .rb_validate_args(base_cut, n_quad, quad_range, reloo, quad)
+                           reloo = FALSE, quad = "adaptive", quad_check = TRUE,
+                           ...) {
+  .rb_validate_args(base_cut, n_quad, quad_range, reloo, quad, quad_check)
   fb <- function(reason) {
     if (isTRUE(reloo))
       warning("rb_loo: reloo = TRUE ignored -- RB-LOO was not applied (PSIS ",
@@ -206,7 +207,8 @@ rb_loo.brmsfit <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
     return(finish(.rb_engine(Lf=Lf, y=y, gidx=gidx, etaF=etaF, sigu=sigu,
                              family=fam, sigma=NULL, trials=trials, mubar=mubar,
                              base_cut=base_cut, n_quad=n_quad,
-                             quad_range=quad_range, chain_id=cid, quad=quad)))
+                             quad_range=quad_range, chain_id=cid, quad=quad,
+                             quad_check=quad_check)))
   }
 
   ## ---- multivariate / non-intercept RE: p-dimensional quadrature ----
@@ -223,12 +225,13 @@ rb_loo.brmsfit <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
                                    Sig=Sig, family=fam, trials=trials,
                                    mubar_W=mubar, base_cut=base_cut,
                                    quad_range=quad_range, chain_id=cid, quad=quad,
-                                   n_quad=n_quad)))
+                                   n_quad=n_quad, quad_check=quad_check)))
 }
 
 #' @export
 rb_loo.stanreg <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
-                           reloo = FALSE, quad = "adaptive", ...) {
+                           reloo = FALSE, quad = "adaptive", quad_check = TRUE,
+                           ...) {
   # rstanarm path: same estimator, rstanarm accessors.
   #
   # UNTESTED PATH. rstanarm is not installed in the package's dev environment,
@@ -236,7 +239,7 @@ rb_loo.stanreg <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
   # and emits a one-time warning so an adopter knows they are on the
   # unvalidated path. Scope limitations warn+fall back to rstanarm::loo(),
   # exactly like the brms path.
-  .rb_validate_args(base_cut, n_quad, quad_range, reloo, quad)
+  .rb_validate_args(base_cut, n_quad, quad_range, reloo, quad, quad_check)
   if (isTRUE(reloo))
     stop("rb_loo: reloo = TRUE is only implemented for brmsfit objects (it ",
          "is implemented for brmsfit only). For rstanarm, refit high-k folds with ",
@@ -305,5 +308,6 @@ rb_loo.stanreg <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
                                          error = function(e) NA))
   .rb_engine(Lf=Lf, y=y, gidx=gidx, etaF=etaF, sigu=sigu, family=fam,
              sigma=sigma, trials=NULL, mubar=mubar, base_cut=base_cut,
-             n_quad=n_quad, quad_range=quad_range, chain_id=cid, quad=quad)
+             n_quad=n_quad, quad_range=quad_range, chain_id=cid, quad=quad,
+             quad_check=quad_check)
 }

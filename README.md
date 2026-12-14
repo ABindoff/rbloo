@@ -58,6 +58,13 @@ one, two or three random effects; `n_quad = 1` is the Laplace approximation).
 `quad = "grid"` restores the fixed prior-scaled grid of rbloo 0.1.0, for
 reproducing earlier results.
 
+The rule is exact for a Gaussian conditional, and its error grows with the
+conditional's skewness (a few zero counts under a diffuse random effect is the
+typical case). For a single random intercept, `rb_loo()` checks this by
+default (`quad_check = TRUE`): groups whose conditional is skewed have their
+folds recomputed with an accurate rule, and `print()` and `meta$quad_check`
+report how much they changed.
+
 Compare models on their RB elpd with `loo_compare(rb1, rb2)` — the familiar
 `loo` output, computed on the marginal predictive, with guardrails: it refuses
 to compare an RB result against a plain (conditional) PSIS-LOO or against a
@@ -80,8 +87,9 @@ The returned object carries, per observation:
 RB-LOO targets the **integrated** (marginal-over-RE) predictive; compare only to
 exact refits that use the same target (Merkle, Furr & Rabe-Hesketh 2019). Given a
 posterior draw, the integral is **exact** in closed form for Gaussian RE blocks
-and computed by adaptive quadrature, accurate to 1e-3 nats per fold at any group
-size, for the other families. The remaining approximation is the importance
+and computed by adaptive quadrature for the other families, accurate to
+1e-3 nats per fold unless the conditional is strongly skewed, the case the
+quadrature check above corrects. The remaining approximation is the importance
 sampling over the base parameters, which `diagnostics$pareto_k` and `refit_flag`
 monitor.
 
@@ -102,8 +110,10 @@ structure it handles depends on the family:
   against brute-force refits on a Poisson random intercept-plus-slope model:
   RB-LOO RMSE 0.017 nats against the exact refit, against 0.52 for PSIS-LOO).
 
-Anything outside this scope is **not** Rao-Blackwellised — `rb_loo()` never
-returns a wrong RB number. Instead it emits a **loud warning** naming the reason
+Anything outside this scope is **not** Rao-Blackwellised: `rb_loo()` never
+returns an RB number for a model it cannot integrate. Within scope, the
+integral is exact (Gaussian) or computed by quadrature whose accuracy is
+checked as described above. Outside it, `rb_loo()` emits a **loud warning** naming the reason
 and **falls back to plain PSIS-LOO** (`brms::loo()`), returning an `rb_loo` object
 unmistakably marked as PSIS-only: the RB-specific fields (`pooling_factor`,
 `structural_leverage`, `pointwise$elpd_rb`, `diagnostics$pareto_k`) are all `NA`,

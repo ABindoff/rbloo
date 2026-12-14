@@ -51,8 +51,9 @@
 
 #' @export
 rb_loo.smoothbp_fit <- function(fit, base_cut = 0.7, n_quad = NULL,
-                                quad_range = 6, reloo = FALSE, quad = "adaptive", ...) {
-  .rb_validate_args(base_cut, n_quad, quad_range, reloo, quad)
+                                quad_range = 6, reloo = FALSE, quad = "adaptive",
+                                quad_check = TRUE, ...) {
+  .rb_validate_args(base_cut, n_quad, quad_range, reloo, quad, quad_check)
   if (isTRUE(reloo)) {
     # fail BEFORE the expensive extraction, with the reason
     if (inherits(fit, "smoothbp_ss_fit"))

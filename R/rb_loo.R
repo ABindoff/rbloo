@@ -58,6 +58,22 @@
 #'   version providing it; spike-and-slab fits are not supported). Each fold
 #'   costs a full refit, so run \code{rb_loo(fit)} first if you want to see
 #'   how many folds are flagged before committing.
+#' @param quad_check logical. If TRUE (default), checks the quadrature for a
+#'   scalar random intercept on a non-Gaussian family. For each group it
+#'   computes the standardised skewness of the random effect's conditional
+#'   at its mode (third derivative of the log integrand divided by its
+#'   curvature to the power 1.5), maximised over draws. A Gauss-Hermite rule
+#'   is exact for a Gaussian conditional, and its error grows with this
+#'   skewness, typically for a few zero counts under a diffuse random
+#'   effect; the error does not show in the Pareto-k diagnostics. The folds
+#'   of groups with skewness above 0.05 are recomputed with an accurate
+#'   rule (the hcond engine: adaptive Gauss-Kronrod integration; the R
+#'   engine: four times the nodes) and the accurate values are used. The
+#'   result is recorded in \code{meta$quad_check}. With the R engine, a
+#'   warning is raised if the fold that changed most still differs by more
+#'   than 1e-3 nats from a rule with three times the nodes. FALSE restores
+#'   the behaviour of rbloo 0.2.0. Not yet applied to models with more than
+#'   one random effect, nor to \code{quad = "grid"}.
 #' @param ... passed to methods; currently unused.
 #'
 #' @section Options and environment variables:
@@ -84,7 +100,7 @@
 #' @return an object of class "rb_loo"
 #' @export
 rb_loo <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
-                   reloo = FALSE, quad = "adaptive", ...)
+                   reloo = FALSE, quad = "adaptive", quad_check = TRUE, ...)
   UseMethod("rb_loo")
 
 #' @export
@@ -97,7 +113,9 @@ rb_loo.default <- function(fit, ...)
 # before any expensive extraction, with actionable messages.
 # ---------------------------------------------------------------------
 .rb_validate_args <- function(base_cut, n_quad, quad_range, reloo = FALSE,
-                              quad = "adaptive") {
+                              quad = "adaptive", quad_check = TRUE) {
+  if (!is.logical(quad_check) || length(quad_check) != 1L || is.na(quad_check))
+    stop("rb_loo: `quad_check` must be TRUE or FALSE.", call.=FALSE)
   if (!is.character(quad) || length(quad) != 1L || !quad %in% c("adaptive", "grid"))
     stop("rb_loo: `quad` must be \"adaptive\" or \"grid\".", call.=FALSE)
   if (!is.logical(reloo) || length(reloo) != 1L || is.na(reloo))
@@ -236,7 +254,7 @@ rb_loo.default <- function(fit, ...)
 # ---------------------------------------------------------------------
 .rb_engine <- function(Lf, y, gidx, etaF, sigu, family, sigma=NULL, trials=NULL,
                        mubar=NULL, base_cut=0.7, n_quad=NULL, quad_range=6,
-                       chain_id=NULL, quad="adaptive") {
+                       chain_id=NULL, quad="adaptive", quad_check=TRUE) {
   # args are validated up front by the public S3 methods (.rb_validate_args)
   S <- nrow(etaF); N <- ncol(etaF); G <- max(gidx)
   loo_of <- function(L) .rb_loo_of(L, chain_id)
@@ -244,14 +262,24 @@ rb_loo.default <- function(fit, ...)
 
   ## ---- RB-LOO: marginalise the RE block given each base draw ----
   Lrb <- matrix(0, S, N)
-  engine <- "r"; Lrb_h <- NULL
+  engine <- "r"; Lrb_h <- NULL; Lrb_r <- NULL; quad_chk <- NULL
   if (family != "gaussian" && quad == "adaptive") {
     engine <- .rb_engine_choice()
     Lrb <- if (engine == "rust")
       .rb_loo_agq1_hcond(y, gidx, etaF, sigu, family, trials, n_quad)
     else .rb_loo_agq1_r(y, gidx, etaF, sigu, family, trials, n_quad)
-    if (engine == "both")
+    skew <- if (engine == "rust")
+      .rb_skew_hcond(y, gidx, etaF, sigu, family, trials) else attr(Lrb, "skew")
+    attr(Lrb, "skew") <- NULL
+    if (engine == "both") {
       Lrb_h <- .rb_loo_agq1_hcond(y, gidx, etaF, sigu, family, trials, n_quad)
+      Lrb_r <- Lrb                       # the engines are compared before the check
+    }
+    if (quad_check) {
+      qc <- .rb_quad_check(Lrb, skew, y, gidx, etaF, sigu, family, trials,
+                           n_quad, engine, loo_of)
+      Lrb <- qc$L; quad_chk <- qc$info
+    }
   }
   grid <- seq(-quad_range, quad_range, length.out = n_quad)   # standardised RE nodes
   lp0  <- -0.5 * grid^2                             # log N(u|0,sigu^2) up to const & Jacobian
@@ -285,7 +313,8 @@ rb_loo.default <- function(fit, ...)
   k_full <- lf$diagnostics$pareto_k; e_full <- lf$pointwise[,"elpd_loo"]
   k_base <- lr$diagnostics$pareto_k; e_rb   <- lr$pointwise[,"elpd_loo"]
   engine_check <- if (!is.null(Lrb_h))
-    .rb_engine_compare(Lrb, Lrb_h, lr, loo_of(Lrb_h), family, G) else NULL
+    .rb_engine_compare(Lrb_r, Lrb_h, loo_of(Lrb_r), loo_of(Lrb_h), family, G)
+    else NULL
 
   ## ---- a-priori pooling factor + structural leverage (fibr) ----
   su_h <- mean(sigu)
@@ -303,7 +332,7 @@ rb_loo.default <- function(fit, ...)
     estimates           = c(elpd_rb=sum(e_rb), elpd_full=sum(e_full)),
     loo_rb=lr, loo_full=lf,
     meta = list(family=family, N=N, G=G, base_cut=base_cut, engine=engine,
-                engine_check=engine_check)
+                engine_check=engine_check, quad_check=quad_chk)
   ), class="rb_loo")
 }
 
@@ -331,14 +360,19 @@ rb_loo.default <- function(fit, ...)
   e
 }
 
-.rb_loo_agq1_r <- function(y, gidx, etaF, sigu, family, trials, n_quad) {
+.rb_loo_agq1_r <- function(y, gidx, etaF, sigu, family, trials, n_quad,
+                           groups = unique(gidx)) {
   Lrb <- matrix(0, nrow(etaF), ncol(etaF))
+  skew <- rep(NA_real_, max(gidx))
   rule <- .gh_rule(n_quad)
-  for (j in unique(gidx)) {
+  for (j in groups) {
     idx <- which(gidx == j)
-    Lrb[, idx] <- .rb_group_agq1(y[idx], etaF[, idx, drop=FALSE], sigu, family,
-                                 if (is.null(trials)) NULL else trials[idx], rule)
+    Lj <- .rb_group_agq1(y[idx], etaF[, idx, drop=FALSE], sigu, family,
+                         if (is.null(trials)) NULL else trials[idx], rule)
+    skew[j] <- attr(Lj, "skew")
+    Lrb[, idx] <- Lj
   }
+  attr(Lrb, "skew") <- skew
   Lrb
 }
 
@@ -352,6 +386,109 @@ rb_loo.default <- function(fit, ...)
     warning("rbloo: hcond reported ", nc, " non-converged conditional-mode ",
             "solves; the affected folds are NaN.", call. = FALSE)
   matrix(as.numeric(L), nrow(L), ncol(L))
+}
+
+# Largest standardised skewness of each group's conditional over draws,
+# from hcond's conditional-mode solve (the R engine gets it from .agq1).
+.rb_skew_hcond <- function(y, gidx, etaF, sigu, family, trials) {
+  d <- hcond::hcond_data(y, gidx, family, trials = trials)
+  cm <- hcond::cond_mode(d, etaF, mu = 0, sigma = sigu,
+                         threads = getOption("rbloo.threads", 1L))
+  sk <- apply(abs(cm$t3) * cm$s^3, 2, max)
+  out <- rep(NA_real_, max(gidx))
+  out[as.integer(names(sk))] <- sk
+  out
+}
+
+# RB-LOO log predictive for the folds of the given groups by hcond's
+# adaptive Gauss-Kronrod integral (relative error about 1e-12). Each group
+# is laid out as pseudo-groups, the whole group then each leave-one-out
+# subset, so that one cond_log_marginal() call gives log Z_j and every
+# log Z_{j\i}. Returns an S x N matrix with only those groups' columns set.
+.rb_loo_adaptive_hcond <- function(y, gidx, etaF, sigu, family, trials, groups) {
+  L <- matrix(0, nrow(etaF), ncol(etaF))
+  for (j in groups) {
+    idx <- which(gidx == j); nj <- length(idx)
+    sets <- c(list(idx), if (nj > 1L) lapply(seq_len(nj), function(k) idx[-k]))
+    cols <- unlist(sets)
+    d <- hcond::hcond_data(y[cols], rep(seq_along(sets), lengths(sets)), family,
+                           trials = if (is.null(trials)) NULL else trials[cols])
+    lz <- hcond::cond_log_marginal(d, etaF[, cols, drop = FALSE], mu = 0,
+                                   sigma = sigu, method = "adaptive",
+                                   threads = getOption("rbloo.threads", 1L))
+    nc <- attr(lz, "nonconverged")
+    if (!is.null(nc) && nc > 0L)
+      warning("rbloo: hcond reported ", nc, " non-converged conditional-mode ",
+              "solves in the quadrature check; the affected folds are NaN.",
+              call. = FALSE)
+    L[, idx] <- if (nj == 1L) lz[, 1] else lz[, 1] - lz[, -1, drop = FALSE]
+  }
+  L
+}
+
+# ---------------------------------------------------------------------
+# Quadrature self-check (scalar random intercept, non-Gaussian families).
+#
+# A Gauss-Hermite rule centred and scaled at the mode is exact for a
+# Gaussian conditional; its error grows with the conditional's skewness,
+# e.g. a few zero counts under a diffuse random effect. That error is
+# invisible to the PSIS diagnostics (Vehtari & Bockting 2026, Sec. 8). Groups
+# whose largest standardised skewness over draws exceeds .rb_skew_cut get
+# their folds recomputed with an accurate rule, and the accurate values are
+# substituted:
+#   hcond engine: adaptive Gauss-Kronrod (hcond method = "adaptive");
+#   R engine    : a Gauss-Hermite rule with 4x the nodes. Its residual error
+#                 is estimated on the fold that changed most, against an
+#                 own-rule 3x-node value, and a warning is raised if it
+#                 exceeds .rb_quad_tol nats.
+# ---------------------------------------------------------------------
+.rb_skew_cut <- 0.05
+.rb_quad_tol <- 1e-3
+
+.rb_quad_check <- function(Lrb, skew, y, gidx, etaF, sigu, family, trials,
+                           n_quad, engine, loo_of) {
+  grp <- which(skew > .rb_skew_cut)
+  rust <- engine == "rust"
+  info <- list(cutoff = .rb_skew_cut,
+               method = if (rust) "adaptive Gauss-Kronrod (hcond)"
+                        else sprintf("Gauss-Hermite, %d nodes", 4L * n_quad),
+               max_skewness = max(skew, na.rm = TRUE),
+               groups_checked = length(grp), folds_recomputed = 0L,
+               folds_changed = 0L, max_abs_change = 0, total_abs_change = 0,
+               net_change = 0, residual = NA_real_)
+  if (!length(grp)) return(list(L = Lrb, info = info))
+  cols <- which(gidx %in% grp)
+  acc <- if (rust) .rb_loo_adaptive_hcond(y, gidx, etaF, sigu, family, trials, grp)
+         else .rb_loo_agq1_r(y, gidx, etaF, sigu, family, trials, 4L * n_quad, grp)
+  Lnew <- Lrb
+  Lnew[, cols] <- acc[, cols]
+  # PSIS-LOO works column by column, so these equal the final pointwise elpd
+  e_old <- loo_of(Lrb[, cols, drop = FALSE])$pointwise[, "elpd_loo"]
+  e_new <- loo_of(Lnew[, cols, drop = FALSE])$pointwise[, "elpd_loo"]
+  d <- e_new - e_old
+  info$folds_recomputed <- length(cols)
+  info$folds_changed <- sum(d != 0)
+  info$max_abs_change <- max(abs(d))
+  info$total_abs_change <- sum(abs(d))
+  info$net_change <- sum(d)
+  if (!rust) {
+    w <- which.max(abs(d)); i <- cols[w]
+    idx <- which(gidx == gidx[i]); oth <- idx[idx != i]
+    tr <- function(v) if (is.null(trials)) NULL else trials[v]
+    rule3 <- .gh_rule(3L * n_quad)
+    l3 <- .agq1(y[idx], etaF[, idx, drop = FALSE], sigu, family, tr(idx), rule3)$logZ -
+          .agq1(y[oth], etaF[, oth, drop = FALSE], sigu, family, tr(oth), rule3)$logZ
+    e3 <- loo_of(matrix(l3, ncol = 1L))$pointwise[, "elpd_loo"]
+    info$residual <- abs(e_new[w] - e3)
+    if (is.finite(info$residual) && info$residual > .rb_quad_tol)
+      warning(sprintf(paste0(
+        "rb_loo: quadrature check: after substituting a %d-node rule, the ",
+        "worst fold (obs %d) still differs by %.1e nats from a %d-node rule. ",
+        "Increase n_quad, or use the hcond engine (options(rbloo.engine = ",
+        "\"rust\")), which integrates these folds adaptively."),
+        4L * n_quad, i, info$residual, 3L * n_quad), call. = FALSE)
+  }
+  list(L = Lnew, info = info)
 }
 
 # Discrepancy between the two engines on the same draws (validation mode).
@@ -487,7 +624,10 @@ rb_loo.default <- function(fit, ...)
 # =====================================================================
 .rb_engine_glmm_mv <- function(Lf, y, gidx, etaF, Z, Sig, family, trials=NULL,
                                mubar_W=NULL, base_cut=0.7, quad_range=6,
-                               chain_id=NULL, quad="adaptive", n_quad=NULL) {
+                               chain_id=NULL, quad="adaptive", n_quad=NULL,
+                               quad_check=TRUE) {
+  # quad_check is not yet implemented for p-dimensional blocks: a 4x rule
+  # has (4m)^p nodes per draw, too many in R for p = 3.
   S <- nrow(etaF); N <- ncol(etaF); p <- ncol(Z); G <- max(gidx)
   # nodes per dim; grid mode keeps the 0.1.0 counts regardless of n_quad
   m  <- if (quad == "grid") .rb_n_quad(NULL, "grid", p) else .rb_n_quad(n_quad, quad, p)
@@ -654,6 +794,18 @@ print.rb_loo <- function(x, ...) {
     if (length(idx) > 8L)
       shown <- paste0(shown, ", ... [", length(idx) - 8L, " more]")
     shown
+  }
+  qc <- m$quad_check
+  if (!is.null(qc)) {
+    if (qc$groups_checked == 0L)
+      cat(sprintf("  quad check: no skewed conditionals (max skewness %.3f <= %.2f)\n",
+                  qc$max_skewness, qc$cutoff))
+    else
+      cat(sprintf(paste0("  quad check: %d group(s) skewed (max %.2f); %d fold(s) ",
+                         "recomputed by %s;\n              max |change| %.1e, ",
+                         "total %.1e nats\n"),
+                  qc$groups_checked, qc$max_skewness, qc$folds_recomputed,
+                  qc$method, qc$max_abs_change, qc$total_abs_change))
   }
   if (!is.null(m$reloo_obs))
     cat(sprintf("  reloo    : %d fold(s) refit exactly (obs %s); elpd_rb uses the exact values\n",

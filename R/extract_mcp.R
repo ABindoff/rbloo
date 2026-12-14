@@ -54,8 +54,9 @@
 
 #' @export
 rb_loo.mcpfit <- function(fit, base_cut = 0.7, n_quad = NULL, quad_range = 6,
-                          reloo = FALSE, quad = "adaptive", ...) {
-  .rb_validate_args(base_cut, n_quad, quad_range, reloo, quad)
+                          reloo = FALSE, quad = "adaptive", quad_check = TRUE,
+                          ...) {
+  .rb_validate_args(base_cut, n_quad, quad_range, reloo, quad, quad_check)
   if (!requireNamespace("mcp", quietly = TRUE))
     stop("rb_loo: the mcp package is needed to read this fit.", call. = FALSE)
   if (isTRUE(reloo))
