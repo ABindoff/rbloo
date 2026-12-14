@@ -29,6 +29,8 @@ refit has lost the observation's group. The negative-binomial model in
 | Theorem T2, base leverage vs residual base k-hat | `p3_base_leverage.R` | printed; `p3_base_leverage.png` | needs `rb_loo_gateG1.rds` |
 | Discussion, random-slope validations | `validate_mv_gaussian.R`, `validate_mv_glmm.R` | `validate_mv_*.rds` | brms |
 | Section E-M5 (linearisation boundary) | `bjlm_changepoint_rb.R` | printed; `bjlm_changepoint_rb.png` | PIT calibration, no LOO; outside the package's model class |
+| Quadrature accuracy, observation-level model (STATUS note in the paper) | `check_aghq_accuracy.R` | `check_aghq_accuracy.rds` | brms, hcond; also measures `quad_check` |
+| Quadrature check on E-real (NEWS) | `quad_check_ereal.R` | `quad_check_ereal.rds` | brms, hcond |
 
 Order constraints: `rb_loo.R` before `p3_base_leverage.R`;
 `ereal_epilepsy_olre.R` before `verify_m2_full.R`; `verify_m2_full.R` and

@@ -1,0 +1,17 @@
+Compiling Stan program...
+Start sampling
+rb_loo  (poisson GLMM; N=236 obs, G=59 groups)
+  elpd_rb = -674.6    elpd_full(PSIS) = -669.8
+  PSIS-LOO : #(k>0.7) = 4  (max 1.63)
+  RB-LOO   : #(k>0.7) = 0  (max 0.21)   <- fiber failures removed
+  quad check: 59 group(s) skewed (max 0.33); 236 fold(s) recomputed by Gauss-Hermite, 60 nodes;
+              max |change| 6.9e-10, total 1.1e-08 nats
+  refit_flag: none (all RB-LOO k <= 0.70) -> no refits needed
+
+=========== quadrature check on E-real (epilepsy, patient RE) ===========
+draws x folds: 3000 x 236, 59 groups; sigma_u median 0.54 (90% 0.45-0.66)
+groups over the skewness cutoff 0.05: 59 of 59 (max skewness 0.327)
+elpd_rb: check off -674.585698 | R engine, check on -674.585698 | hcond, check on -674.585698 | exact -674.585698
+max |pointwise - exact| (nats): off 6.86e-10 | R on 1.26e-13 | hcond on 0.00e+00
+R engine check: max |change| 6.86e-10, total 1.14e-08, net -3.45e-09; residual (4x vs 3x) 0.00e+00
+seconds: off 15.9 | R on 55.2 | hcond on 79.1

@@ -7,6 +7,8 @@
 # exact RB-LOO matrix, against which the paper's 15-node adaptive
 # Gauss-Hermite rule (and 41 nodes, the paper's convergence check) is
 # measured fold by fold and draw by draw, not only in the total.
+# Section 4 measures rb_loo()'s quadrature self-check (quad_check = TRUE,
+# rbloo 0.3.0) against the same exact matrix, under both engines.
 #
 # Same model, data, seed and sampler settings as ereal_epilepsy_olre.R.
 # Needs brms and hcond. Writes check_aghq_accuracy.rds and prints a summary.
@@ -25,7 +27,7 @@ fit <- brm(count ~ zBase*Trt + zAge + (1|obs), data = epilepsy,
            backend = "rstan", save_pars = save_pars(all = TRUE),
            control = list(adapt_delta = 0.99, max_treedepth = 12))
 
-rb <- rb_loo(fit)                                    # the package call (R engine)
+rb <- rb_loo(fit, quad_check = FALSE)                # the 15-node rule alone (R engine)
 y    <- epilepsy$count
 N    <- length(y)
 etaF <- posterior_linpred(fit, re_formula = NA)      # S x N fixed-effect predictor
@@ -78,7 +80,34 @@ cat(sprintf("RMSE vs exact refit on the %d high-k folds: 15 nodes %.4f, exact in
 cat("\n|15 - exact| per draw and fold, by standardised skewness of the conditional:\n")
 print(do.call(rbind, by_skew), digits = 3)
 
+# 4. The quadrature self-check: rb_loo() substitutes an accurate rule for
+#    groups whose conditional skewness exceeds the cutoff.
+qc_run <- function(engine) {
+  old <- options(rbloo.engine = engine); on.exit(options(old))
+  rb_loo(fit)
+}
+rbq_r <- qc_run("r"); rbq_h <- qc_run("rust")
+eq_r <- rbq_r$pointwise$elpd_rb; eq_h <- rbq_h$pointwise$elpd_rb
+qc <- rbq_r$meta$quad_check
+cat("
+=========== quadrature self-check (quad_check = TRUE) ===========
+")
+cat(sprintf("groups over the skewness cutoff %.2f: %d of %d (max skewness %.3f)
+",
+            qc$cutoff, qc$groups_checked, N, qc$max_skewness))
+cat(sprintf("pointwise elpd, max |corrected - exact|: R engine (%s) %.2e, hcond %.2e
+",
+            qc$method, max(abs(eq_r - eex)), max(abs(eq_h - eex))))
+cat(sprintf("total elpd: R engine %.6f   hcond %.6f   exact %.6f
+",
+            sum(eq_r), sum(eq_h), sum(eex)))
+cat(sprintf("R engine: max |change| %.2e, total %.2e nats; residual (4x vs 3x) %.2e
+",
+            qc$max_abs_change, qc$total_abs_change, qc$residual))
+
 saveRDS(list(e15 = e15, e41 = e41, eex = eex, max_err_loglik = max(err15),
-             by_skew = by_skew, sigu = sigu, gap = gap),
+             by_skew = by_skew, sigu = sigu, gap = gap,
+             eq_r = eq_r, eq_h = eq_h, quad_check_r = qc,
+             quad_check_h = rbq_h$meta$quad_check),
         "check_aghq_accuracy.rds")
 save_session("check_aghq_accuracy")

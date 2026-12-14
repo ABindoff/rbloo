@@ -1,0 +1,24 @@
+Compiling Stan program...
+Start sampling
+extraction check: max |elpd(15 nodes, rebuilt) - rb_loo()| = 0.0e+00
+
+=========== 15-node AGHQ accuracy, epilepsy OLRE ===========
+draws x folds: 4000 x 236; sigma_u posterior median 0.60 (90% 0.53-0.68)
+log-lik matrix, max |15 - exact| = 2.25e-08   max |41 - exact| = 6.57e-14
+pointwise elpd,  max |15 - exact| = 2.13e-09   max |41 - exact| = 4.80e-14
+total elpd:  15 nodes -651.628989   41 nodes -651.628989   exact -651.628989
+RB k-hat > 0.7: 15 nodes 0, exact 0; max |k15 - kex| = 1.64e-07
+RMSE vs exact refit on the 99 high-k folds: 15 nodes 0.0063, exact integral 0.0063
+
+|15 - exact| per draw and fold, by standardised skewness of the conditional:
+                n      max  q99.99%
+(0.05,0.1]   7785 3.33e-10 1.10e-10
+(0.1,0.2]  346289 1.68e-08 4.51e-09
+(0.2,0.5]  589926 2.25e-08 5.81e-09
+
+=========== quadrature self-check (quad_check = TRUE) ===========
+groups over the skewness cutoff 0.05: 236 of 236 (max skewness 0.298)
+pointwise elpd, max |corrected - exact|: R engine (Gauss-Hermite, 60 nodes) 4.26e-14, hcond 0.00e+00
+total elpd: R engine -651.628989   hcond -651.628989   exact -651.628989
+R engine: max |change| 2.13e-09, total 1.41e-07 nats; residual (4x vs 3x) 3.55e-15
+exit 0
