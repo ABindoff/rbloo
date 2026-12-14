@@ -105,6 +105,37 @@ test_that("R and hcond engines agree after the check", {
   expect_lt(max(abs(r$pointwise$elpd_rb - h$pointwise$elpd_rb)), 1e-4)
 })
 
+test_that("the check covers random intercept + slope blocks (p = 2)", {
+  set.seed(24)
+  S <- 12; n_j <- c(1, 2, 2, 40); G <- length(n_j)
+  gidx <- rep(seq_len(G), n_j); N <- length(gidx)
+  Z <- cbind(1, stats::rnorm(N))
+  y <- stats::rpois(N, exp(2 + 0.2 * Z[, 2])); y[gidx <= 3] <- 0
+  etaF <- matrix(stats::rnorm(S, -1, 0.05), S, N)
+  Sig <- array(0, c(S, 2, 2))
+  for (s in seq_len(S)) Sig[s, , ] <- diag(c(9, 4)) * exp(stats::rnorm(1, 0, 0.05))
+  etaF[, gidx == 4] <- etaF[, gidx == 4] + 3
+  run_mv <- function(qc) quiet_ess(.rb_engine_glmm_mv(
+    matrix(stats::rnorm(S * N, -1, 0.3), S, N), y, gidx, etaF, Z, Sig, "poisson",
+    mubar_W = rep(1, N), quad_check = qc))
+  on <- run_mv(TRUE); off <- run_mv(FALSE)
+  qc <- on$meta$quad_check
+  expect_equal(qc$cutoff, .rb_skew_cut_mv)
+  expect_equal(qc$groups_checked, 3L)
+  expect_lt(qc$residual, 1e-3)
+  expect_null(off$meta$quad_check)
+  # reference: every fold with 6x the nodes per dimension
+  ref <- .rb_loo_agqp_r(y, gidx, etaF, Z, Sig, "poisson", NULL,
+                        6L * .rb_n_quad(NULL, "adaptive", 2L))
+  e_ref <- quiet_ess(.rb_loo_of(ref))$pointwise[, "elpd_loo"]
+  small <- which(gidx <= 3)
+  expect_lt(max(abs(on$pointwise$elpd_rb[small] - e_ref[small])), 1e-4)
+  expect_gt(max(abs(off$pointwise$elpd_rb[small] - e_ref[small])), 5e-4)
+  big <- which(gidx == 4)
+  expect_identical(on$pointwise$elpd_rb[big], off$pointwise$elpd_rb[big])
+  expect_output(print(on), "quad check: 3 group")
+})
+
 test_that("quad_check is validated", {
   expect_error(.rb_validate_args(0.7, NULL, 6, quad_check = NA), "quad_check")
   expect_error(.rb_validate_args(0.7, NULL, 6, quad_check = "yes"), "quad_check")

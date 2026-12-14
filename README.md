@@ -60,8 +60,8 @@ reproducing earlier results.
 
 The rule is exact for a Gaussian conditional, and its error grows with the
 conditional's skewness (a few zero counts under a diffuse random effect is the
-typical case). For a single random intercept, `rb_loo()` checks this by
-default (`quad_check = TRUE`): groups whose conditional is skewed have their
+typical case). `rb_loo()` checks this by default (`quad_check = TRUE`),
+including for random slopes: groups whose conditional is skewed have their
 folds recomputed with an accurate rule, and `print()` and `meta$quad_check`
 report how much they changed.
 

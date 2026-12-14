@@ -24,8 +24,24 @@
   times the nodes under the R engine (with a warning if the fold that
   changed most still differs by more than 1e-3 nats from three times the
   nodes). The result is in `meta$quad_check` and on a new `print()` line.
-  `quad_check = FALSE` restores the 0.2.0 results. Not yet applied to
-  models with more than one random effect, nor to `quad = "grid"`.
+  `quad_check = FALSE` restores the 0.2.0 results. Not applied to
+  `quad = "grid"`.
+* The check also covers two or three random effects per group (random
+  slopes). The skewness is the largest over directions in the whitened
+  random-effect space (for one effect it reduces to the scalar measure).
+  The default tensor rules have 9 and 7 nodes per dimension, so their
+  error grows faster with skewness than the 15-node scalar rule's: in 300
+  simulated groups the largest fold error was 3e-5 nats below skewness
+  0.2, 1.5e-4 (p = 2) and 9e-4 (p = 3) at 0.2-0.3, and 2e-3 or more above
+  0.3. The cutoff is therefore 0.2, and flagged groups are recomputed with
+  three times the nodes per dimension (warning if the fold that changed
+  most differs by more than 1e-3 nats from two times).
+* On two random-slope Poisson fits (`analysis/quad_check_mv.R`), the
+  small-count model of `validate_mv_glmm.R` (largest skewness 1.41) and
+  epilepsy with a visit slope (0.33), the check fired on 30 of 30 and 45
+  of 59 groups. The largest pointwise error against a 54^2-node reference
+  fell from 5.5e-5 to 2.3e-7 nats and from 3.6e-7 to 1.1e-7 nats. It is
+  not free: `rb_loo()` took 198 s against 57 s and 758 s against 211 s.
 * The cutoff of 0.5 is calibrated against `stats::integrate()` over 120
   simulated Poisson and Bernoulli groups: below it the 15-node error in
   log Z was at most 5e-6 nats, against 1.4e-4 at skewness 0.5-0.8 and

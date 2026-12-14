@@ -58,8 +58,8 @@
 #'   version providing it; spike-and-slab fits are not supported). Each fold
 #'   costs a full refit, so run \code{rb_loo(fit)} first if you want to see
 #'   how many folds are flagged before committing.
-#' @param quad_check logical. If TRUE (default), checks the quadrature for a
-#'   scalar random intercept on a non-Gaussian family. For each group it
+#' @param quad_check logical. If TRUE (default), checks the quadrature on a
+#'   non-Gaussian family. For each group it
 #'   computes the standardised skewness of the random effect's conditional
 #'   at its mode (third derivative of the log integrand divided by its
 #'   curvature to the power 1.5), maximised over draws. A Gauss-Hermite rule
@@ -71,9 +71,15 @@
 #'   engine: four times the nodes) and the accurate values are used. The
 #'   result is recorded in \code{meta$quad_check}. With the R engine, a
 #'   warning is raised if the fold that changed most still differs by more
-#'   than 1e-3 nats from a rule with three times the nodes. FALSE restores
-#'   the behaviour of rbloo 0.2.0. Not yet applied to models with more than
-#'   one random effect, nor to \code{quad = "grid"}.
+#'   than 1e-3 nats from a rule with three times the nodes. With two or
+#'   three random effects per group (for example a random intercept and
+#'   slope) the skewness is the largest over directions in the whitened
+#'   random-effect space, the cutoff is 0.2 (the default tensor rules have
+#'   9 and 7 nodes per dimension, against 15 for a scalar effect, so their
+#'   error grows faster), the folds are recomputed with three times the
+#'   nodes per dimension, and the warning compares against two times.
+#'   FALSE restores the behaviour of rbloo 0.2.0. Not applied to
+#'   \code{quad = "grid"}.
 #' @param ... passed to methods; currently unused.
 #'
 #' @section Options and environment variables:
@@ -629,24 +635,20 @@ rb_loo.default <- function(fit, ...)
                                mubar_W=NULL, base_cut=0.7, quad_range=6,
                                chain_id=NULL, quad="adaptive", n_quad=NULL,
                                quad_check=TRUE) {
-  # quad_check is not yet implemented for p-dimensional blocks: a 4x rule
-  # has (4m)^p nodes per draw, too many in R for p = 3.
   S <- nrow(etaF); N <- ncol(etaF); p <- ncol(Z); G <- max(gidx)
   # nodes per dim; grid mode keeps the 0.1.0 counts regardless of n_quad
   m  <- if (quad == "grid") .rb_n_quad(NULL, "grid", p) else .rb_n_quad(n_quad, quad, p)
   loo_of <- function(L) .rb_loo_of(L, chain_id)
   grp_idx <- split(seq_len(N), gidx)
-  Lrb <- matrix(0, S, N)
+  Lrb <- matrix(0, S, N); quad_chk <- NULL
 
   if (quad == "adaptive") {
-    rule <- .gh_rule_p(m, p)
-    for (j in seq_len(G)) {
-      idx <- grp_idx[[j]]; if (is.null(idx)) next
-      Zj <- Z[idx, , drop=FALSE]; tr <- if (!is.null(trials)) trials[idx] else NULL
-      for (s in seq_len(S))
-        Lrb[s, idx] <- .rb_group_agqp(y[idx], etaF[s, idx], Zj,
-                                      matrix(Sig[s, , ], p, p),
-                                      family, tr, rule)
+    Lrb <- .rb_loo_agqp_r(y, gidx, etaF, Z, Sig, family, trials, m)
+    skew <- attr(Lrb, "skew"); attr(Lrb, "skew") <- NULL
+    if (quad_check) {
+      qc <- .rb_quad_check_mv(Lrb, skew, y, gidx, etaF, Z, Sig, family, trials,
+                              m, loo_of)
+      Lrb <- qc$L; quad_chk <- qc$info
     }
   }
 
@@ -700,8 +702,96 @@ rb_loo.default <- function(fit, ...)
     refit_flag          = (k_base > base_cut),
     estimates           = c(elpd_rb=sum(e_rb), elpd_full=sum(e_full)),
     loo_rb=lr, loo_full=lf,
-    meta = list(family=family, N=N, G=G, base_cut=base_cut, p_re=p)
+    meta = list(family=family, N=N, G=G, base_cut=base_cut, p_re=p,
+                quad_check=quad_chk)
   ), class="rb_loo")
+}
+
+# Adaptive p-dimensional RB-LOO for the given groups, m nodes per dimension.
+# Returns an S x N matrix with only those groups' columns set, with attribute
+# "skew": each group's largest directional skewness over draws (length G).
+.rb_loo_agqp_r <- function(y, gidx, etaF, Z, Sig, family, trials, m,
+                           groups = unique(gidx)) {
+  S <- nrow(etaF); p <- ncol(Z)
+  Lrb <- matrix(0, S, ncol(etaF))
+  skew <- rep(NA_real_, max(gidx))
+  rule <- .gh_rule_p(m, p)
+  for (j in groups) {
+    idx <- which(gidx == j)
+    Zj <- Z[idx, , drop=FALSE]; tr <- if (!is.null(trials)) trials[idx] else NULL
+    sk <- 0
+    for (s in seq_len(S)) {
+      l <- .rb_group_agqp(y[idx], etaF[s, idx], Zj, matrix(Sig[s, , ], p, p),
+                          family, tr, rule)
+      sk <- max(sk, attr(l, "skew"))
+      Lrb[s, idx] <- l
+    }
+    skew[j] <- sk
+  }
+  attr(Lrb, "skew") <- skew
+  Lrb
+}
+
+# Quadrature self-check for p-dimensional blocks (see .rb_quad_check). The
+# tensor rules for p = 2 and 3 have fewer nodes per dimension than the
+# scalar rule (9 and 7 against 15), so their error grows faster with
+# skewness and the cutoff is lower. Flagged groups are recomputed with
+# .rb_quad_mult_mv times the nodes per dimension, and the residual of the
+# fold that changed most is estimated against one multiple fewer.
+# Calibrated against a 60^2 (p = 2) or 30^3 (p = 3) tensor rule over 300
+# simulated Poisson and Bernoulli groups: below skewness 0.2 the default
+# rule's largest fold error was 3e-5 nats, against 1.5e-4 (p = 2) and
+# 9e-4 (p = 3) at 0.2-0.3 and 2e-3 to 5e-2 above 0.3. With 3x the nodes it
+# was at most 3e-4 (p = 2) and 7e-4 (p = 3) up to skewness 1.2, and up to
+# 2.6e-3 beyond; the residual estimate (3x against 2x) tracks it, so those
+# cases are warned about.
+.rb_skew_cut_mv <- 0.2
+.rb_quad_mult_mv <- 3L
+
+.rb_quad_check_mv <- function(Lrb, skew, y, gidx, etaF, Z, Sig, family, trials,
+                              m, loo_of) {
+  p <- ncol(Z)
+  cut <- if (p == 1L) .rb_skew_cut else .rb_skew_cut_mv
+  M <- .rb_quad_mult_mv
+  grp <- which(skew > cut)
+  info <- list(cutoff = cut,
+               method = sprintf("tensor Gauss-Hermite, %d nodes per dimension", M * m),
+               max_skewness = max(skew, na.rm = TRUE),
+               groups_checked = length(grp), folds_recomputed = 0L,
+               folds_changed = 0L, max_abs_change = 0, total_abs_change = 0,
+               net_change = 0, residual = NA_real_)
+  if (!length(grp)) return(list(L = Lrb, info = info))
+  cols <- which(gidx %in% grp)
+  acc <- .rb_loo_agqp_r(y, gidx, etaF, Z, Sig, family, trials, M * m, grp)
+  Lnew <- Lrb
+  Lnew[, cols] <- acc[, cols]
+  e_old <- loo_of(Lrb[, cols, drop = FALSE])$pointwise[, "elpd_loo"]
+  e_new <- loo_of(Lnew[, cols, drop = FALSE])$pointwise[, "elpd_loo"]
+  d <- e_new - e_old
+  info$folds_recomputed <- length(cols)
+  info$folds_changed <- sum(d != 0)
+  info$max_abs_change <- max(abs(d))
+  info$total_abs_change <- sum(abs(d))
+  info$net_change <- sum(d)
+  # residual: the worst fold by its own (M - 1) x rule at every draw
+  w <- which.max(abs(d)); i <- cols[w]
+  idx <- which(gidx == gidx[i]); oth <- idx[idx != i]
+  tr <- function(v) if (is.null(trials)) NULL else trials[v]
+  rule <- .gh_rule_p((M - 1L) * m, p)
+  l2 <- vapply(seq_len(nrow(etaF)), function(s) {
+    Ss <- matrix(Sig[s, , ], p, p)
+    .agqp(y[idx], etaF[s, idx], Z[idx, , drop = FALSE], Ss, family, tr(idx), rule)$logZ -
+      .agqp(y[oth], etaF[s, oth], Z[oth, , drop = FALSE], Ss, family, tr(oth), rule)$logZ
+  }, numeric(1))
+  e2 <- loo_of(matrix(l2, ncol = 1L))$pointwise[, "elpd_loo"]
+  info$residual <- abs(e_new[w] - e2)
+  if (is.finite(info$residual) && info$residual > .rb_quad_tol)
+    warning(sprintf(paste0(
+      "rb_loo: quadrature check: after substituting a %d^%d-node rule, the ",
+      "worst fold (obs %d) still differs by %.1e nats from a %d^%d-node rule. ",
+      "Increase n_quad."),
+      M * m, p, i, info$residual, (M - 1L) * m, p), call. = FALSE)
+  list(L = Lnew, info = info)
 }
 
 # ---------------------------------------------------------------------

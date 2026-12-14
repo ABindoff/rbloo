@@ -142,11 +142,12 @@
 # p-dimensional random-effect block for one base draw.
 #   yv (m), eta (m) fixed predictor, Zd (m x p) RE design, Sig (p x p),
 #   u0 (p) Newton start. Returns mode, the inverse negative Hessian V at the
-#   mode, log Z and, if keep = TRUE, the per-observation log-lik at the
-#   nodes (m x K) and the log prior at the nodes (K).
+#   mode, log Z, if keep = TRUE the per-observation log-lik at the nodes
+#   (m x K) and the log prior at the nodes (K), and if skew = TRUE the
+#   directional skewness of the conditional at the mode (.dir_skew).
 # ---------------------------------------------------------------------
 .agqp <- function(yv, eta, Zd, Sig, family, trials, rule, u0 = NULL,
-                  keep = FALSE) {
+                  keep = FALSE, skew = FALSE) {
   p <- ncol(Zd); m <- length(yv)
   if (m == 0L) return(list(logZ = 0))
   Si <- solve(Sig)
@@ -185,8 +186,35 @@
   a <- rule$lw + lq; mx <- max(a)
   logZ <- logdetL + mx + log(sum(exp(a - mx)))
   out <- list(logZ = logZ, mode = u, V = V, w = d$w)
+  if (skew) out$skew <- .dir_skew(.ll_d3(yv, lin, family, trials), Zd %*% L)
   if (keep) { out$ll <- ll; out$lprior <- lprior; out$logdetL <- logdetL }
   out
+}
+
+# Directional skewness of a p-dimensional conditional at its mode. With
+# V = L L' the inverse negative Hessian and w the whitened coordinate
+# (u = mode + L w), the third derivative of the log conditional along a unit
+# direction d is SUM_o t3_o (a_o' d)^3, a_o = L' z_o (rows of A = Z L), t3_o
+# the third derivative of observation o's log-likelihood in eta. Returns its
+# largest absolute value over a fixed set of unit directions (a half circle
+# or a Fibonacci hemisphere, enough since the cubic form is odd in d); for
+# p = 1 this is |t3| sd^3, the scalar measure of .agq1.
+.dir_skew <- function(t3, A) {
+  max(abs(colSums(t3 * (A %*% .skew_dirs(ncol(A)))^3)))
+}
+
+.skew_dir_cache <- new.env(parent = emptyenv())
+.skew_dirs <- function(p, n = 400L) {
+  key <- as.character(p)
+  if (!is.null(.skew_dir_cache[[key]])) return(.skew_dir_cache[[key]])
+  D <- if (p == 1L) matrix(1, 1, 1)
+  else if (p == 2L) { th <- pi * seq_len(n) / n; rbind(cos(th), sin(th)) }
+  else if (p == 3L) {
+    i <- seq_len(n) - 0.5; ph <- acos(i / n); th <- pi * (1 + sqrt(5)) * i
+    rbind(cos(th) * sin(ph), sin(th) * sin(ph), cos(ph))
+  } else stop("internal: .skew_dirs supports p <= 3")
+  .skew_dir_cache[[key]] <- D
+  D
 }
 
 # .llk over a vector of responses with matching linear predictors
@@ -238,11 +266,12 @@
   out
 }
 
-# Same, p-dimensional block, one draw. Returns a vector of length n_j.
+# Same, p-dimensional block, one draw. Returns a vector of length n_j, with
+# attribute "skew": the directional skewness of the group's conditional.
 .rb_group_agqp <- function(yj, etaj, Zj, Sig, family, trj, rule) {
   nj <- length(yj)
-  full <- .agqp(yj, etaj, Zj, Sig, family, trj, rule, keep = TRUE)
-  if (nj == 1L) return(full$logZ)
+  full <- .agqp(yj, etaj, Zj, Sig, family, trj, rule, keep = TRUE, skew = TRUE)
+  if (nj == 1L) return(structure(full$logZ, skew = full$skew))
   lq <- colSums(full$ll) + full$lprior
   base <- rule$lw + lq
   out <- numeric(nj)
@@ -260,5 +289,6 @@
     }
     out[ii] <- full$logZ - lzm
   }
+  attr(out, "skew") <- full$skew
   out
 }

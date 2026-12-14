@@ -41,10 +41,12 @@ test_that("1-D adaptive RB-LOO matches numerical integration at any group size",
 test_that("p-dimensional rule at p = 1 agrees with the vectorised 1-D rule", {
   set.seed(8); n <- 12; sigu <- 1.3; eta <- stats::rnorm(n, 0, 0.3)
   y <- stats::rpois(n, exp(eta + 0.8))
-  a <- .rb_group_agq1(y, matrix(eta, 1, n), sigu, "poisson", NULL, .gh_rule(15))[1, ]
+  a <- .rb_group_agq1(y, matrix(eta, 1, n), sigu, "poisson", NULL, .gh_rule(15))
   b <- .rb_group_agqp(y, eta, matrix(1, n, 1), matrix(sigu^2), "poisson", NULL,
                       .gh_rule_p(15, 1))
-  expect_equal(a, b, tolerance = 1e-8)
+  expect_equal(a[1, ], as.numeric(b), tolerance = 1e-8)
+  # the directional skewness reduces to the scalar measure
+  expect_equal(attr(a, "skew"), attr(b, "skew"), tolerance = 1e-8)
 })
 
 test_that("2-D adaptive rule matches nested numerical integration", {
