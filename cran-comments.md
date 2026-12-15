@@ -5,7 +5,7 @@ First submission of rbloo.
 ## Test environments
 
 * Windows 11, R 4.6.1 (local): `R CMD check --as-cran`
-* win-builder, R-devel: <RESULT PENDING>
+* win-builder, R-devel (2026-12-14 r91093 ucrt): 1 NOTE (below)
 * R-hub (GitHub Actions): <RESULT PENDING>
 
 ## R CMD check results
@@ -13,6 +13,9 @@ First submission of rbloo.
 0 errors | 0 warnings | 1 note
 
 * New submission.
+* Possibly misspelled words in DESCRIPTION: Bindoff, Blackwellised,
+  Gabry, Gelman, Pardoe, Rao, Vehtari. These are author names and
+  "Rao-Blackwellised", spelled correctly.
 * Suggests or Enhances not in mainstream repositories: hcond.
   hcond is submitted to CRAN separately and rbloo should be reviewed after
   it is accepted. It is optional: it provides a faster engine selected with
