@@ -6,7 +6,8 @@ First submission of rbloo.
 
 * Windows 11, R 4.6.1 (local): `R CMD check --as-cran`
 * win-builder, R-devel (2026-12-14 r91093 ucrt): 1 NOTE (below)
-* R-hub (GitHub Actions): <RESULT PENDING>
+* R-hub v2 (GitHub Actions), R-devel: macOS arm64, Status OK (with
+  `--run-donttest`, including the brms example).
 
 ## R CMD check results
 
