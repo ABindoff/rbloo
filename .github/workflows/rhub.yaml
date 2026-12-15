@@ -64,8 +64,9 @@ jobs:
         with:
           token: ${{ secrets.RHUB_TOKEN }}
           job-config: ${{ matrix.config.job-config }}
-          # hcond (Suggests) is not on CRAN yet
-          extra-packages: any::rcmdcheck github::ABindoff/hcond
+          # hcond (Suggests) is not on CRAN yet; BH is needed by rstan to compile
+          # the brms example
+          extra-packages: any::rcmdcheck any::BH github::ABindoff/hcond
       - uses: r-hub/actions/run-check@v1
         with:
           token: ${{ secrets.RHUB_TOKEN }}
@@ -95,8 +96,9 @@ jobs:
         with:
           job-config: ${{ matrix.config.job-config }}
           token: ${{ secrets.RHUB_TOKEN }}
-          # hcond (Suggests) is not on CRAN yet
-          extra-packages: any::rcmdcheck github::ABindoff/hcond
+          # hcond (Suggests) is not on CRAN yet; BH is needed by rstan to compile
+          # the brms example
+          extra-packages: any::rcmdcheck any::BH github::ABindoff/hcond
       - uses: r-hub/actions/run-check@v1
         with:
           job-config: ${{ matrix.config.job-config }}
