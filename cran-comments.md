@@ -4,7 +4,7 @@ First submission of rbloo.
 
 ## Test environments
 
-* Windows 11, R 4.5 (local): `R CMD check --as-cran`
+* Windows 11, R 4.6.1 (local): `R CMD check --as-cran`
 * win-builder, R-devel: <RESULT PENDING>
 * R-hub (GitHub Actions): <RESULT PENDING>
 
